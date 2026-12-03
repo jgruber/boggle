@@ -9,6 +9,7 @@
  * Exit code 0 on success, non-zero on failure. Run with `npm run smoke`.
  */
 const path = require('path');
+const http = require('http');
 const assert = require('assert');
 process.env.PORT = process.env.PORT || '0'; // unused, we listen manually
 
@@ -61,11 +62,33 @@ async function main() {
   const url = `http://127.0.0.1:${addr.port}`;
   console.log('[smoke] test server on ' + url);
 
+  // Create the test room up front (join no longer auto-creates), with a known
+  // passphrase. Then every socket joins with that passphrase.
+  const TESTPASS = 'testpass';
+  await new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: '127.0.0.1', port: addr.port, path: '/api/rooms', method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
+      });
+    });
+    req.on('error', reject);
+    req.end(JSON.stringify({ code: 'TESTROOM', passphrase: TESTPASS }));
+  });
+
   function clientJoin(role, extra) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const sock = ioClient(url, { transports: ['websocket'], forceNew: true });
       sock.on('connect', () => {
-        sock.emit('join', Object.assign({ code: 'TESTROOM', role }, extra || {}), () => resolve(sock));
+        const payload = Object.assign({ code: 'TESTROOM', role, passphrase: TESTPASS }, extra || {});
+        sock.emit('join', payload, (reply) => {
+          if (reply && reply.ok === false) reject(new Error('join failed: ' + reply.error));
+          else resolve(sock);
+        });
       });
     });
   }

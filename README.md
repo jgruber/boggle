@@ -19,6 +19,17 @@ milliseconds.
 All pages read `?room=ABCD` from the URL and default to room `BOGGLE`.
 Everyone in the same room sees the same game state.
 
+## Rooms and passphrases
+
+Every room is passphrase-protected. New rooms are created from the landing
+page by typing a room name plus a passphrase; join flows ask for the
+passphrase (and remember it in `localStorage`). The main board bakes the
+passphrase into the player QR codes so phones don't have to type it.
+
+The default room `BOGGLE` is pre-created at boot. Its passphrase is
+`boggle` by default, overridable by the `BOGGLE_DEFAULT_PASSPHRASE`
+environment variable.
+
 ## Rules
 
 - Classic 4×4 Boggle board, generated at the start of each round from the

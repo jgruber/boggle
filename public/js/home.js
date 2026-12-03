@@ -3,6 +3,7 @@
   const STORAGE_KEY = 'bgl:lastRoom';
 
   const $roomInput = document.getElementById('roomInput');
+  const $passInput = document.getElementById('joinSecret');
   const $roomFormSubmit = document.getElementById('roomFormSubmit');
   const $activeDisplay = document.getElementById('activeRoomDisplay');
   const $roomList = document.getElementById('roomList');
@@ -47,17 +48,67 @@
     });
   }
 
-  function handleRoomFormSubmit() {
+  // A locked room that we don't have the passphrase for: prompt once and stash.
+  function promptAndStorePassphrase(code) {
+    const p = prompt(`Room "${code}" is locked. Enter the passphrase:`);
+    if (p == null) return false;
+    try { localStorage.setItem('bgl:pass:' + code, p); } catch (_) {}
+    return true;
+  }
+
+  async function handleRoomFormSubmit() {
     const room = sanitize($roomInput.value);
     if (!room) return;
+    const pass = $passInput.value;
+
+    // Does the room already exist on the server? If not, this submit is a
+    // "create room" request.
+    let exists = false;
+    try {
+      const r = await fetch('/api/rooms');
+      const j = await r.json();
+      exists = (j.rooms || []).some((row) => row.code === room);
+    } catch (_) {}
+
+    if (!exists) {
+      if (!pass) {
+        alert(`Room "${room}" doesn't exist yet. Enter a passphrase to create it.`);
+        $passInput.focus();
+        return;
+      }
+      try {
+        const r = await fetch('/api/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: room, passphrase: pass }),
+        });
+        const j = await r.json();
+        if (!j.ok) {
+          alert(`Could not create room: ${j.error || 'unknown error'}`);
+          return;
+        }
+      } catch (err) {
+        alert(`Could not create room: ${err.message}`);
+        return;
+      }
+    }
+
+    if (pass) {
+      try { localStorage.setItem('bgl:pass:' + room, pass); } catch (_) {}
+    }
     setActiveRoom(room);
+    $passInput.value = '';
     loadRooms();
   }
 
   $roomFormSubmit.addEventListener('click', handleRoomFormSubmit);
-  $roomInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); handleRoomFormSubmit(); }
-  });
+  // Enter in either field triggers the handler. We avoid a <form>+submit so
+  // password managers don't offer to save the passphrase as a web login.
+  for (const el of [$roomInput, $passInput]) {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); handleRoomFormSubmit(); }
+    });
+  }
   $refresh.addEventListener('click', loadRooms);
 
   function renderRooms(rooms) {
@@ -74,14 +125,21 @@
       li.dataset.code = r.code;
       const main = document.createElement('div');
       main.className = 'room-info';
+      const lockIcon = r.hasPassphrase ? '<span title="passphrase required">🔒</span> ' : '';
       main.innerHTML =
-        `<span class="code">${r.code}</span>` +
+        `<span class="code">${lockIcon}${r.code}</span>` +
         `<span class="meta">${r.phase} · ${r.playersJoined}/${r.numPlayers} players · round ${r.round}/${r.totalRounds}</span>`;
       const useBtn = document.createElement('button');
       useBtn.type = 'button';
       useBtn.className = 'primary small';
       useBtn.textContent = 'Use';
-      useBtn.addEventListener('click', () => setActiveRoom(r.code));
+      useBtn.addEventListener('click', () => {
+        if (r.hasPassphrase) {
+          const have = (() => { try { return localStorage.getItem('bgl:pass:' + r.code); } catch (_) { return null; }})();
+          if (!have && !promptAndStorePassphrase(r.code)) return;
+        }
+        setActiveRoom(r.code);
+      });
       li.appendChild(main);
       li.appendChild(useBtn);
       $roomList.appendChild(li);

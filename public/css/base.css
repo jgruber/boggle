@@ -19,6 +19,9 @@
 }
 
 * { box-sizing: border-box; }
+/* Author stylesheets that set a display value would otherwise defeat the
+   built-in HTML [hidden] rule; force it back. */
+[hidden] { display: none !important; }
 html, body {
   margin: 0;
   padding: 0;

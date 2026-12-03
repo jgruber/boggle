@@ -33,7 +33,13 @@
 
   function playerPageUrl(slot) {
     const base = window.location.origin + '/player.html';
-    return `${base}?room=${encodeURIComponent(BGL.room)}&slot=${slot}`;
+    // The board already knows the room's passphrase (it had to supply one to
+    // join), so bake it into the QR URL. The player page reads it from the
+    // URL on first load and then scrubs the param out of history.
+    const pass = BGL.getPassphrase ? BGL.getPassphrase() : '';
+    let url = `${base}?room=${encodeURIComponent(BGL.room)}&slot=${slot}`;
+    if (pass) url += `&pass=${encodeURIComponent(pass)}`;
+    return url;
   }
 
   function escapeHtml(s) {

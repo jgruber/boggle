@@ -42,6 +42,34 @@
     if (confirm('Reset everything back to the lobby?')) socket.emit('host:resetGame');
   });
 
+  const $roomPassphrase = document.getElementById('roomPassphrase');
+  const $setPassphrase = document.getElementById('setPassphrase');
+  const $deleteRoom = document.getElementById('deleteRoom');
+  $setPassphrase.addEventListener('click', () => {
+    const pp = ($roomPassphrase.value || '').trim();
+    if (!pp) { alert('Passphrase cannot be empty.'); return; }
+    socket.emit('host:setPassphrase', { passphrase: pp }, (r) => {
+      if (r && r.ok) {
+        try { localStorage.setItem('bgl:pass:' + BGL.room, pp); } catch (_) {}
+        $roomPassphrase.value = '';
+        alert('Passphrase updated. Players already in the room stay connected; new joiners need the new passphrase.');
+      } else {
+        alert('Could not update passphrase: ' + ((r && r.error) || 'unknown'));
+      }
+    });
+  });
+  $deleteRoom.addEventListener('click', () => {
+    if (!confirm(`Delete room "${BGL.room}"? Everyone will be kicked.`)) return;
+    socket.emit('host:deleteRoom', {}, (r) => {
+      if (r && r.ok) {
+        try { localStorage.removeItem('bgl:pass:' + BGL.room); } catch (_) {}
+        window.location.href = '/';
+      } else {
+        alert('Could not delete room: ' + ((r && r.error) || 'unknown'));
+      }
+    });
+  });
+
   function esc(s) {
     return String(s || '').replace(/[&<>"']/g, (m) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]
@@ -153,5 +181,9 @@
     $numPlayers.disabled = state.phase !== 'lobby';
     $totalRounds.disabled = setupLocked;
     $roundSeconds.disabled = setupLocked;
+
+    // Default room ("BOGGLE") can be re-keyed but not deleted.
+    $deleteRoom.disabled = BGL.room === 'BOGGLE';
+    $deleteRoom.title = BGL.room === 'BOGGLE' ? 'The default room cannot be deleted.' : '';
   }
 })();

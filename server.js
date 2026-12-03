@@ -23,6 +23,10 @@ const { Server } = require('socket.io');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DEFAULT_ROOM = 'BOGGLE';
+// The default room is pre-created on boot and always available. Its passphrase
+// comes from BOGGLE_DEFAULT_PASSPHRASE or falls back to 'boggle'. Every other
+// room must be created explicitly via POST /api/rooms with a passphrase.
+const DEFAULT_PASSPHRASE = process.env.BOGGLE_DEFAULT_PASSPHRASE || 'boggle';
 const WORDS_FILE = process.env.WORDS_FILE || path.join(__dirname, 'data', 'words.txt');
 const MAX_PLAYERS = 8;
 const MIN_WORD_LEN = 3;
@@ -173,6 +177,7 @@ function makePlayers(n) {
 function newRoom(code) {
   const room = {
     code,
+    passphrase: DEFAULT_PASSPHRASE, // POST /api/rooms overrides this
     // lobby | playing | between | over
     phase: 'lobby',
     numPlayers: 3,
@@ -196,6 +201,10 @@ function getRoom(code) {
   return rooms.get(c) || newRoom(c);
 }
 
+function sanitizeCode(code) {
+  return String(code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+}
+
 function publicState(room, viewerSlot /* number|null */) {
   // Player word lists during live play are private per-player: each phone sees
   // only its own `roundWords`. The board and the host see nothing but counts
@@ -216,6 +225,7 @@ function publicState(room, viewerSlot /* number|null */) {
   return {
     code: room.code,
     phase: room.phase,
+    hasPassphrase: !!room.passphrase,
     numPlayers: room.numPlayers,
     players,
     totalRounds: room.totalRounds,
@@ -259,9 +269,41 @@ app.get('/api/rooms', (req, res) => {
     playersJoined: r.players.slice(0, r.numPlayers).filter((p) => p.joined).length,
     round: r.roundNum,
     totalRounds: r.totalRounds,
+    hasPassphrase: !!r.passphrase,
   }));
   list.sort((a, b) => a.code.localeCompare(b.code));
   res.json({ rooms: list });
+});
+
+// Create a new room with a passphrase. Humans only — this is the only way new
+// rooms come into existence other than the default-room bootstrap. Joins no
+// longer auto-create rooms.
+app.post('/api/rooms', (req, res) => {
+  const code = sanitizeCode(req.body && req.body.code);
+  const passphrase = String((req.body && req.body.passphrase) || '').trim().slice(0, 64);
+  if (!code) return res.status(400).json({ ok: false, error: 'code_required' });
+  if (!passphrase) return res.status(400).json({ ok: false, error: 'passphrase_required' });
+  if (rooms.has(code)) return res.status(409).json({ ok: false, error: 'already_exists' });
+  const room = newRoom(code);
+  room.passphrase = passphrase;
+  res.json({ ok: true, code });
+});
+
+// Delete a room. Requires the current passphrase. The default room is
+// protected because it's the always-available fallback.
+app.delete('/api/rooms/:code', (req, res) => {
+  const code = sanitizeCode(req.params.code);
+  const passphrase = String((req.body && req.body.passphrase) || req.headers['x-passphrase'] || '');
+  if (!code) return res.status(400).json({ ok: false, error: 'code_required' });
+  if (code === DEFAULT_ROOM) return res.status(400).json({ ok: false, error: 'cannot_delete_default_room' });
+  const room = rooms.get(code);
+  if (!room) return res.status(404).json({ ok: false, error: 'not_found' });
+  if (room.passphrase !== passphrase) return res.status(403).json({ ok: false, error: 'passphrase_required' });
+  clearRoundTimer(room);
+  io.to(code).emit('room_deleted', { code });
+  io.in(code).disconnectSockets(true);
+  rooms.delete(code);
+  res.json({ ok: true });
 });
 
 const server = http.createServer(app);
@@ -400,9 +442,21 @@ io.on('connection', (socket) => {
   socket.data.role = null;
   socket.data.slot = null;
 
-  socket.on('join', ({ code, role, slot }, cb) => {
+  socket.on('join', ({ code, role, slot, passphrase }, cb) => {
     const wanted = (code || DEFAULT_ROOM).toUpperCase();
-    const room = getRoom(wanted);
+    // No auto-create: rooms must be explicitly created by a human via POST
+    // /api/rooms. The sole exception is the default room, guaranteed on boot.
+    const existing = rooms.get(wanted);
+    if (!existing) {
+      if (cb) cb({ ok: false, error: 'room_not_found', code: wanted });
+      return;
+    }
+    const supplied = String(passphrase || '');
+    if (existing.passphrase !== supplied) {
+      if (cb) cb({ ok: false, error: 'passphrase_required', code: wanted });
+      return;
+    }
+    const room = existing;
     socket.join(room.code);
     socket.data.room = room.code;
     socket.data.role = role;
@@ -411,6 +465,37 @@ io.on('connection', (socket) => {
     // Send just this socket the current state immediately so the UI can paint
     // before the next broadcast fires.
     socket.emit('state', publicState(room, socket.data.slot));
+  });
+
+  // Host changes the room's passphrase. Empty is rejected — every room is
+  // locked. The default room can be re-keyed just like any other.
+  socket.on('host:setPassphrase', ({ passphrase }, cb) => {
+    const room = getRoom(socket.data.room);
+    const pp = String(passphrase || '').trim().slice(0, 64);
+    if (!pp) {
+      if (cb) cb({ ok: false, error: 'Passphrase cannot be empty.' });
+      return;
+    }
+    room.passphrase = pp;
+    broadcast(room);
+    if (cb) cb({ ok: true, hasPassphrase: true });
+  });
+
+  // A host already joined to a room can destroy it (except the default room).
+  socket.on('host:deleteRoom', (_, cb) => {
+    const code = socket.data.room;
+    if (!code) { if (cb) cb({ ok: false, error: 'not_joined' }); return; }
+    if (code === DEFAULT_ROOM) {
+      if (cb) cb({ ok: false, error: 'cannot_delete_default_room' });
+      return;
+    }
+    const room = rooms.get(code);
+    if (!room) { if (cb) cb({ ok: false, error: 'room_not_found' }); return; }
+    clearRoundTimer(room);
+    io.to(code).emit('room_deleted', { code });
+    if (cb) cb({ ok: true });
+    setTimeout(() => { io.in(code).disconnectSockets(true); }, 50);
+    rooms.delete(code);
   });
 
   // ---------- host controls ----------
