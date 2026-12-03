@@ -72,13 +72,22 @@
     $slotButtons.innerHTML = '';
     const n = state ? state.numPlayers : 4;
     for (let i = 0; i < n; i++) {
+      const p = state && state.players[i];
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'primary';
-      b.textContent = `Player ${i + 1}`;
-      if (state && state.players[i] && state.players[i].joined) {
+      // Three states:
+      //   live owner      → disabled, shows their name
+      //   previously joined but offline → "Rejoin as <name>", GHOST style
+      //   empty slot      → "Player N"
+      if (p && p.joined && p.connected) {
         b.disabled = true;
-        b.textContent = `Player ${i + 1} · ${state.players[i].name || 'taken'}`;
+        b.textContent = `Player ${i + 1} · ${p.name || 'taken'}`;
+      } else if (p && p.joined && !p.connected) {
+        b.className = 'ghost';
+        b.textContent = `↩ Rejoin as ${p.name || `Player ${i + 1}`}`;
+      } else {
+        b.textContent = `Player ${i + 1}`;
       }
       b.addEventListener('click', () => {
         slot = i;
@@ -87,8 +96,11 @@
         u.searchParams.set('slot', String(i));
         history.replaceState(null, '', u.toString());
         $slotPicker.hidden = true;
-        showNameEntry();
-        // Re-join with the picked slot so the server records it.
+        // Don't eagerly show the name-entry card — if we're reclaiming a
+        // slot that was already joined (e.g. this returning player), the
+        // onState handler will route directly to the waiting view once the
+        // server acks the join. A brief flash of the name card looks like
+        // we forgot who they were, which we didn't.
         sock.emit('join', { code: BGL.room, role: 'player', slot });
       });
       $slotButtons.appendChild(b);
