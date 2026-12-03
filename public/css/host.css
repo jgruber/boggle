@@ -1,0 +1,55 @@
+body.host .host-main {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.host .card h2 { margin-bottom: 10px; }
+.host .status-line { margin: 4px 0; }
+.host .players-mini {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.host .player-chip {
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: hidden;
+}
+.host .player-chip.ready { border-color: var(--good); }
+.host .player-chip .state { color: var(--dim); font-size: 0.8rem; }
+.host .player-chip.ready .state { color: var(--good); font-weight: 700; }
+
+.host .score-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+.host .score-card {
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.host .score-card .name { font-weight: 700; margin-bottom: 4px; }
+.host .score-card .round { color: var(--good); font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.host .score-card .total { color: var(--dim); font-size: 0.85rem; }
+.host .score-card .count { color: var(--info); font-size: 0.85rem; }
+
+.host #lastRoundInfo .result-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dotted var(--border);
+}
+.host #lastRoundInfo .result-row.winner { color: var(--accent); font-weight: 700; }

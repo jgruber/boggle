@@ -1,0 +1,525 @@
+/*
+ * Boggle — web multi-screen server
+ *
+ * Architecture
+ * ------------
+ * One Express HTTP server + Socket.IO. Game state lives in memory per "room"
+ * (identified by an uppercase code). Any client joins with { code, role } and
+ * receives the full room state on every change. Dictionary (~80k lowercase
+ * English words) is loaded once at boot into a Set.
+ *
+ * Roles:
+ *   board   — main display (letter grid, pie-chart timer, scoreboard, winner)
+ *   host    — control screen (set rounds, start/stop rounds)
+ *   player  — per-player device (smaller grid, word entry, their word list)
+ */
+
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const express = require('express');
+const QRCode = require('qrcode');
+const { Server } = require('socket.io');
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const DEFAULT_ROOM = 'BOGGLE';
+const WORDS_FILE = process.env.WORDS_FILE || path.join(__dirname, 'data', 'words.txt');
+const MAX_PLAYERS = 8;
+const MIN_WORD_LEN = 3;
+const DEFAULT_ROUND_SECONDS = 180;
+const DEFAULT_TOTAL_ROUNDS = 3;
+
+// ---------- dictionary ----------
+// Loaded once at boot. Keys are lowercase a-z strings, length >= 3.
+let DICTIONARY = new Set();
+(function loadDictionary() {
+  try {
+    const raw = fs.readFileSync(WORDS_FILE, 'utf8');
+    const lines = raw.split(/\r?\n/);
+    for (const line of lines) {
+      const w = line.trim().toLowerCase();
+      if (w.length >= MIN_WORD_LEN && /^[a-z]+$/.test(w)) DICTIONARY.add(w);
+    }
+    console.log(`[boggle] loaded ${DICTIONARY.size} words from ${WORDS_FILE}`);
+  } catch (e) {
+    console.warn(`[boggle] WARNING: could not load dictionary from ${WORDS_FILE}: ${e.message}`);
+    console.warn('[boggle] every word guess will be rejected until a wordlist is provided.');
+  }
+})();
+
+// ---------- Boggle dice ----------
+// The classic "new" Boggle 16-dice set. Each die has 6 faces; one face of one
+// die is "Qu", which we store as a single string in the face array and render
+// as a single tile. Scoring counts Qu as 2 letters (Q + U).
+const DICE = [
+  ['A','A','E','E','G','N'],
+  ['A','B','B','J','O','O'],
+  ['A','C','H','O','P','S'],
+  ['A','F','F','K','P','S'],
+  ['A','O','O','T','T','W'],
+  ['C','I','M','O','T','U'],
+  ['D','E','I','L','R','X'],
+  ['D','E','L','R','V','Y'],
+  ['D','I','S','T','T','Y'],
+  ['E','E','G','H','N','W'],
+  ['E','E','I','N','S','U'],
+  ['E','H','R','T','V','W'],
+  ['E','I','O','S','S','T'],
+  ['E','L','R','T','T','Y'],
+  ['H','I','M','N','U','Qu'],
+  ['H','L','N','N','R','Z'],
+];
+const GRID_SIZE = 4;
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Return a fresh 4x4 grid of letters. Each die goes to one cell (shuffled),
+// one face up (random). Cells are "A", "B", ..., or "Qu".
+function rollBoard() {
+  const diceOrder = shuffle(DICE.slice());
+  const grid = [];
+  for (let r = 0; r < GRID_SIZE; r++) {
+    grid.push([]);
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const die = diceOrder[r * GRID_SIZE + c];
+      grid[r].push(die[Math.floor(Math.random() * die.length)]);
+    }
+  }
+  return grid;
+}
+
+// ---------- scoring ----------
+function scoreForWord(word) {
+  // The 'Qu' face counts as two letters for scoring purposes; the word itself
+  // is already a plain string of letters by this point (the player typed it).
+  const n = word.length;
+  if (n < MIN_WORD_LEN) return 0;
+  if (n <= 4) return 1;
+  if (n === 5) return 2;
+  if (n === 6) return 3;
+  if (n === 7) return 5;
+  return 11;
+}
+
+// ---------- path validation ----------
+// Can `word` (uppercase A-Z) be traced on `grid` (cells are "A".."Z" or "QU")
+// via adjacent (incl. diagonal) steps, never reusing a cell?
+// grid cells containing "Qu" consume TWO characters of the word at once.
+function isOnBoard(word, grid) {
+  const W = word.toUpperCase();
+  const flat = [];
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      flat.push({ r, c, s: grid[r][c].toUpperCase() });
+    }
+  }
+  const used = new Array(flat.length).fill(false);
+  function neighbors(idx) {
+    const { r, c } = flat[idx];
+    const out = [];
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+        out.push(nr * GRID_SIZE + nc);
+      }
+    }
+    return out;
+  }
+  function dfs(idx, wi) {
+    if (wi >= W.length) return true;
+    used[idx] = true;
+    const s = flat[idx].s;
+    let advance;
+    if (W.startsWith(s, wi)) advance = s.length;
+    else { used[idx] = false; return false; }
+    if (wi + advance === W.length) { used[idx] = false; return true; }
+    for (const n of neighbors(idx)) {
+      if (!used[n] && dfs(n, wi + advance)) { used[idx] = false; return true; }
+    }
+    used[idx] = false;
+    return false;
+  }
+  for (let i = 0; i < flat.length; i++) {
+    const s = flat[i].s;
+    if (W.startsWith(s, 0) && dfs(i, 0)) return true;
+  }
+  return false;
+}
+
+// ---------- room state ----------
+const rooms = new Map();
+
+function makePlayers(n) {
+  return Array.from({ length: n }, (_, i) => ({
+    slot: i,
+    name: '',
+    joined: false,
+    ready: false,
+    roundScore: 0,
+    totalScore: 0,
+    roundWords: [],   // [{ word, points }]
+    pastRounds: [],   // [[{ word, points }], ...] one entry per finished round
+  }));
+}
+
+function newRoom(code) {
+  const room = {
+    code,
+    // lobby | playing | between | over
+    phase: 'lobby',
+    numPlayers: 3,
+    players: makePlayers(3),
+    totalRounds: DEFAULT_TOTAL_ROUNDS,
+    roundNum: 0,                  // 0 before first round
+    roundSeconds: DEFAULT_ROUND_SECONDS,
+    grid: null,                   // 4x4 of strings (A..Z or 'Qu')
+    roundEndsAt: null,            // ms epoch while phase==='playing'
+    roundTimerId: null,           // not serialized
+    lastRound: null,              // { winnerSlot, results: [{slot, name, roundScore, words}] }
+    message: null,                // transient banner
+    winner: null,                 // when phase==='over'
+  };
+  rooms.set(code, room);
+  return room;
+}
+
+function getRoom(code) {
+  const c = (code || DEFAULT_ROOM).toUpperCase();
+  return rooms.get(c) || newRoom(c);
+}
+
+function publicState(room, viewerSlot /* number|null */) {
+  // Player word lists during live play are private per-player: each phone sees
+  // only its own `roundWords`. The board and the host see nothing but counts
+  // and scores. At the end of a round everything in `lastRound` becomes public.
+  const players = room.players.map((p, i) => {
+    const base = {
+      slot: p.slot,
+      name: p.name,
+      joined: p.joined,
+      ready: p.ready,
+      roundScore: p.roundScore,
+      totalScore: p.totalScore,
+      wordCount: p.roundWords.length,
+    };
+    if (viewerSlot === i) base.roundWords = p.roundWords.slice();
+    return base;
+  });
+  return {
+    code: room.code,
+    phase: room.phase,
+    numPlayers: room.numPlayers,
+    players,
+    totalRounds: room.totalRounds,
+    roundNum: room.roundNum,
+    roundSeconds: room.roundSeconds,
+    grid: room.grid,
+    roundEndsAt: room.roundEndsAt,
+    lastRound: room.lastRound,
+    message: room.message,
+    winner: room.winner,
+    config: { minWordLen: MIN_WORD_LEN, gridSize: GRID_SIZE },
+  };
+}
+
+// ---------- express + sockets ----------
+const app = express();
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/qr', async (req, res) => {
+  const data = String(req.query.data || '');
+  if (!data) return res.status(400).end('missing data');
+  try {
+    res.type('png');
+    const buf = await QRCode.toBuffer(data, { width: 320, margin: 1, errorCorrectionLevel: 'M' });
+    res.send(buf);
+  } catch (e) {
+    res.status(500).end(String(e));
+  }
+});
+
+app.get('/healthz', (req, res) =>
+  res.json({ ok: true, rooms: [...rooms.keys()], dictionarySize: DICTIONARY.size }));
+
+// For the landing page: list rooms that currently exist.
+app.get('/api/rooms', (req, res) => {
+  const list = [...rooms.values()].map((r) => ({
+    code: r.code,
+    phase: r.phase,
+    numPlayers: r.numPlayers,
+    playersJoined: r.players.slice(0, r.numPlayers).filter((p) => p.joined).length,
+    round: r.roundNum,
+    totalRounds: r.totalRounds,
+  }));
+  list.sort((a, b) => a.code.localeCompare(b.code));
+  res.json({ rooms: list });
+});
+
+const server = http.createServer(app);
+const io = new Server(server);
+
+// Broadcast — each socket in the room gets its own personalized state. During
+// play, a player sees only their own word list in `players[me].roundWords`.
+function broadcast(room) {
+  const sockets = io.sockets.adapter.rooms.get(room.code);
+  if (!sockets) return;
+  for (const sid of sockets) {
+    const sock = io.sockets.sockets.get(sid);
+    if (!sock) continue;
+    const slot = typeof sock.data.slot === 'number' ? sock.data.slot : null;
+    sock.emit('state', publicState(room, slot));
+  }
+}
+
+function setMsg(room, msg, ttlMs = 3000) {
+  room.message = msg;
+  broadcast(room);
+  if (!msg) return;
+  setTimeout(() => {
+    if (room.message === msg) {
+      room.message = null;
+      broadcast(room);
+    }
+  }, ttlMs);
+}
+
+function clearRoundTimer(room) {
+  if (room.roundTimerId) {
+    clearTimeout(room.roundTimerId);
+    room.roundTimerId = null;
+  }
+}
+
+function startRound(room) {
+  clearRoundTimer(room);
+  room.phase = 'playing';
+  room.roundNum = Math.min(room.totalRounds, (room.roundNum || 0) + 1);
+  room.grid = rollBoard();
+  room.lastRound = null;
+  // Reset per-round state for every player.
+  for (const p of room.players) {
+    p.roundScore = 0;
+    p.roundWords = [];
+  }
+  const ms = Math.max(5, room.roundSeconds) * 1000;
+  room.roundEndsAt = Date.now() + ms;
+  room.roundTimerId = setTimeout(() => endRound(room), ms);
+  broadcast(room);
+}
+
+function endRound(room) {
+  clearRoundTimer(room);
+  if (room.phase !== 'playing') return;
+  room.roundEndsAt = null;
+  // Snapshot per-player round results for display.
+  const active = room.players.slice(0, room.numPlayers);
+  const results = active.map((p) => ({
+    slot: p.slot,
+    name: p.name || `Player ${p.slot + 1}`,
+    roundScore: p.roundScore,
+    words: p.roundWords.slice(),
+  }));
+  // Winner = highest roundScore (ties → lowest slot).
+  let winnerSlot = 0;
+  for (let i = 1; i < results.length; i++) {
+    if (results[i].roundScore > results[winnerSlot].roundScore) winnerSlot = i;
+  }
+  room.lastRound = { winnerSlot, results };
+  // Bank round scores into totalScore for each player, then archive the round.
+  for (const p of active) {
+    p.totalScore += p.roundScore;
+    p.pastRounds.push(p.roundWords.slice());
+  }
+  // If that was the last round, end the game.
+  if (room.roundNum >= room.totalRounds) {
+    finishGame(room);
+  } else {
+    room.phase = 'between';
+  }
+  broadcast(room);
+}
+
+function finishGame(room) {
+  const active = room.players.slice(0, room.numPlayers);
+  let best = 0;
+  for (let i = 1; i < active.length; i++) {
+    if (active[i].totalScore > active[best].totalScore) best = i;
+  }
+  room.winner = {
+    slot: best,
+    name: active[best].name || `Player ${best + 1}`,
+    totalScore: active[best].totalScore,
+  };
+  room.phase = 'over';
+}
+
+function resetGame(room) {
+  clearRoundTimer(room);
+  room.phase = 'lobby';
+  room.roundNum = 0;
+  room.grid = null;
+  room.roundEndsAt = null;
+  room.lastRound = null;
+  room.winner = null;
+  for (const p of room.players) {
+    p.roundScore = 0;
+    p.totalScore = 0;
+    p.roundWords = [];
+    p.pastRounds = [];
+  }
+}
+
+// ---------- word submission ----------
+function submitWord(room, slot, raw) {
+  const player = room.players[slot];
+  if (!player) return { ok: false, error: 'bad_slot' };
+  if (room.phase !== 'playing') return { ok: false, error: 'not_playing' };
+  const word = String(raw || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (word.length < MIN_WORD_LEN) return { ok: false, error: 'too_short', word };
+  if (!DICTIONARY.has(word)) return { ok: false, error: 'not_a_word', word };
+  if (player.roundWords.some((w) => w.word === word)) return { ok: false, error: 'already_found', word };
+  if (!isOnBoard(word, room.grid)) return { ok: false, error: 'not_on_board', word };
+  const points = scoreForWord(word);
+  player.roundWords.push({ word, points });
+  player.roundScore += points;
+  return { ok: true, word, points, roundScore: player.roundScore };
+}
+
+// ---------- socket handlers ----------
+io.on('connection', (socket) => {
+  socket.data.room = null;
+  socket.data.role = null;
+  socket.data.slot = null;
+
+  socket.on('join', ({ code, role, slot }, cb) => {
+    const wanted = (code || DEFAULT_ROOM).toUpperCase();
+    const room = getRoom(wanted);
+    socket.join(room.code);
+    socket.data.room = room.code;
+    socket.data.role = role;
+    socket.data.slot = typeof slot === 'number' ? slot : null;
+    if (cb) cb({ ok: true, code: room.code });
+    // Send just this socket the current state immediately so the UI can paint
+    // before the next broadcast fires.
+    socket.emit('state', publicState(room, socket.data.slot));
+  });
+
+  // ---------- host controls ----------
+  socket.on('host:setPlayers', ({ numPlayers }) => {
+    const room = getRoom(socket.data.room);
+    if (room.phase !== 'lobby') return;
+    const n = Math.min(MAX_PLAYERS, Math.max(2, parseInt(numPlayers, 10) || 3));
+    const prev = room.players;
+    const next = makePlayers(n);
+    for (let i = 0; i < n; i++) if (prev[i]) Object.assign(next[i], prev[i], { slot: i });
+    room.players = next;
+    room.numPlayers = n;
+    broadcast(room);
+  });
+
+  socket.on('host:setRounds', ({ totalRounds }) => {
+    const room = getRoom(socket.data.room);
+    if (room.phase === 'playing') return;
+    const n = Math.min(20, Math.max(1, parseInt(totalRounds, 10) || DEFAULT_TOTAL_ROUNDS));
+    room.totalRounds = n;
+    broadcast(room);
+  });
+
+  socket.on('host:setRoundSeconds', ({ roundSeconds }) => {
+    const room = getRoom(socket.data.room);
+    if (room.phase === 'playing') return;
+    const n = Math.min(600, Math.max(15, parseInt(roundSeconds, 10) || DEFAULT_ROUND_SECONDS));
+    room.roundSeconds = n;
+    broadcast(room);
+  });
+
+  socket.on('host:startRound', (_, cb) => {
+    const room = getRoom(socket.data.room);
+    if (room.phase === 'playing') { if (cb) cb({ ok: false, error: 'already_playing' }); return; }
+    if (room.phase === 'over') resetGame(room);
+    if (room.roundNum >= room.totalRounds && room.phase !== 'lobby') {
+      // Should not normally happen — finishGame already set phase='over'.
+      if (cb) cb({ ok: false, error: 'game_complete' }); return;
+    }
+    startRound(room);
+    if (cb) cb({ ok: true });
+  });
+
+  socket.on('host:endRound', (_, cb) => {
+    const room = getRoom(socket.data.room);
+    if (room.phase !== 'playing') { if (cb) cb({ ok: false, error: 'not_playing' }); return; }
+    endRound(room);
+    if (cb) cb({ ok: true });
+  });
+
+  socket.on('host:endGame', () => {
+    const room = getRoom(socket.data.room);
+    if (room.phase === 'lobby') return;
+    clearRoundTimer(room);
+    // If a round is in progress, finalize it first so its scores bank.
+    if (room.phase === 'playing') endRound(room);
+    // Now jump straight to game over regardless of rounds remaining.
+    finishGame(room);
+    broadcast(room);
+  });
+
+  socket.on('host:resetGame', () => {
+    const room = getRoom(socket.data.room);
+    resetGame(room);
+    broadcast(room);
+  });
+
+  // ---------- player controls ----------
+  socket.on('player:setName', ({ slot, name, ready }) => {
+    const room = getRoom(socket.data.room);
+    const pl = room.players[slot];
+    if (!pl) return;
+    pl.name = String(name || '').slice(0, 24);
+    pl.joined = true;
+    pl.ready = !!ready;
+    socket.data.slot = slot;
+    broadcast(room);
+  });
+
+  // Word submission: respond with per-guess { ok, error, points } for fast UI
+  // feedback. Also broadcast the updated state so scoreboards tick up live.
+  socket.on('player:submitWord', ({ slot, word }, cb) => {
+    const room = getRoom(socket.data.room);
+    const target = typeof slot === 'number' ? slot : socket.data.slot;
+    if (target == null) { if (cb) cb({ ok: false, error: 'no_slot' }); return; }
+    const result = submitWord(room, target, word);
+    if (cb) cb(result);
+    if (result.ok) broadcast(room);
+  });
+});
+
+if (require.main === module) {
+  server.listen(PORT, () => {
+    // Pre-create the default room so the landing page lists it.
+    getRoom(DEFAULT_ROOM);
+    console.log(`[boggle] listening on http://localhost:${PORT}`);
+    console.log(`[boggle] default room code: ${DEFAULT_ROOM}`);
+  });
+}
+
+module.exports = {
+  app,
+  server,
+  io,
+  rooms,
+  rollBoard,
+  isOnBoard,
+  scoreForWord,
+  submitWord,
+  getRoom,
+  DICTIONARY,
+};

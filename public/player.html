@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Player — Boggle</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/player.css" />
+</head>
+<body class="player">
+  <div class="topbar">
+    <div class="brand" id="brand">Player</div>
+    <div class="room">Room <code id="roomCode">BOGGLE</code></div>
+  </div>
+
+  <main class="player-main">
+    <!-- Slot picker (only if URL didn't include a slot) -->
+    <section id="slotPicker" class="card" hidden>
+      <h2>Pick a slot</h2>
+      <div class="row" id="slotButtons"></div>
+    </section>
+
+    <!-- Name entry -->
+    <section id="nameEntry" class="card" hidden>
+      <h2>You are <span id="slotLabel"></span></h2>
+      <label>Your name
+        <input id="nameInput" type="text" placeholder="Type your name" autocomplete="off" />
+      </label>
+      <div class="row">
+        <button id="readyBtn" class="primary">Ready</button>
+        <button id="pickSlotBtn" class="ghost" hidden>Pick a different slot</button>
+      </div>
+      <p class="hint" id="readyStatus"></p>
+    </section>
+
+    <!-- Waiting between rounds / game over -->
+    <section id="waiting" class="card" hidden>
+      <h2 id="waitingTitle">Get ready</h2>
+      <p class="hint" id="waitingMsg">Waiting for host to start the round…</p>
+      <div id="waitingScoreboard" class="waiting-scoreboard"></div>
+    </section>
+
+    <!-- Live play panel -->
+    <section id="playPanel" hidden>
+      <div class="status-strip">
+        <div class="pair">
+          <div class="label">Round</div>
+          <div class="value"><span id="roundNum">1</span>/<span id="totalRounds">3</span></div>
+        </div>
+        <div class="pair">
+          <div class="label">Score</div>
+          <div class="value" id="myScore">0</div>
+        </div>
+        <div class="pair">
+          <div class="label">Time</div>
+          <div class="value" id="myTime">—</div>
+        </div>
+      </div>
+
+      <div class="mini-grid" id="miniGrid"></div>
+
+      <form id="wordForm" class="word-form" autocomplete="off">
+        <input id="wordInput" name="w" type="text" placeholder="Type a word…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" />
+        <button id="wordSubmit" type="submit" class="primary">Add</button>
+      </form>
+      <div class="guess-feedback" id="guessFeedback"></div>
+
+      <h3 class="wordlist-heading">Your words (<span id="wordCount">0</span>)</h3>
+      <ul class="wordlist" id="wordList"></ul>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/client.js"></script>
+  <script src="/js/player.js"></script>
+</body>
+</html>

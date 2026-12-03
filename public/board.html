@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Main board — Boggle</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/board.css" />
+</head>
+<body class="board">
+  <div class="topbar">
+    <div class="brand">Boggle — Board</div>
+    <div class="room">Room <code id="roomCode">BOGGLE</code></div>
+  </div>
+
+  <main>
+    <!-- Lobby: show QR codes for each player -->
+    <section id="lobby" class="lobby" hidden>
+      <h1>Scan to join</h1>
+      <p class="hint">Each player: scan the QR for your slot, then enter a name and tap Ready.</p>
+      <div class="qr-grid" id="qrGrid"></div>
+      <p class="hint" id="lobbyStatus">Waiting for host to start…</p>
+    </section>
+
+    <!-- Game play: grid + scores + timer -->
+    <section id="play" class="play" hidden>
+      <div class="play-grid">
+        <div class="board-column">
+          <div class="round-label">
+            Round <span id="roundNum">1</span> / <span id="totalRounds">3</span>
+          </div>
+          <div class="boggle-frame">
+            <div class="boggle-grid" id="boggleGrid"></div>
+          </div>
+          <div class="status-banner" id="statusBanner"></div>
+        </div>
+        <div class="side-column">
+          <div class="pie-wrap">
+            <div class="pie" id="pie"></div>
+            <div class="pie-time" id="pieTime">0:00</div>
+            <div class="pie-caption">Time left</div>
+          </div>
+          <div class="scoreboard-wrap">
+            <h2>Scoreboard</h2>
+            <ol class="scoreboard" id="scoreboard"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Between-round / end-of-round reveal -->
+    <section id="between" class="between" hidden>
+      <div class="between-top">
+        <div class="trophy">🏆</div>
+        <div>
+          <div class="between-label">Round <span id="betweenRoundNum">1</span> winner</div>
+          <div class="between-winner" id="betweenWinner">—</div>
+          <div class="between-score" id="betweenScore">0 pts</div>
+        </div>
+      </div>
+      <div class="between-grids" id="betweenGrids"></div>
+      <p class="hint">Host: tap <b>Start round</b> to continue.</p>
+    </section>
+
+    <!-- Final game-over winner banner -->
+    <section id="winner" class="winner-overlay" hidden>
+      <div class="winner-inner">
+        <div class="winner-label">WINNER</div>
+        <div class="winner-name" id="winnerName">—</div>
+        <div class="winner-score" id="winnerScore">0 pts</div>
+        <div class="winner-sub" id="winnerSub"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/client.js"></script>
+  <script src="/js/board.js"></script>
+</body>
+</html>

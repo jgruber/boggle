@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Host — Boggle</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/host.css" />
+</head>
+<body class="host">
+  <div class="topbar">
+    <div class="brand">Boggle — Host</div>
+    <div class="room">Room <code id="roomCode">BOGGLE</code> · <a href="/board.html" id="boardLink" target="_blank">open board</a></div>
+  </div>
+
+  <main class="host-main">
+    <section class="card">
+      <h2>Setup</h2>
+      <div class="row">
+        <label>Players:
+          <select id="numPlayers">
+            <option>2</option><option>3</option><option>4</option><option>5</option>
+            <option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
+        <label>Rounds:
+          <select id="totalRounds">
+            <option>1</option><option>2</option><option selected>3</option><option>4</option>
+            <option>5</option><option>7</option><option>10</option>
+          </select>
+        </label>
+        <label>Seconds / round:
+          <select id="roundSeconds">
+            <option>30</option><option>60</option><option>90</option>
+            <option>120</option><option selected>180</option><option>240</option><option>300</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="setupHint">Players scan a QR code on the main board to join.</p>
+      <div class="players-mini" id="playersMini"></div>
+    </section>
+
+    <section class="card">
+      <h2>Game</h2>
+      <p class="status-line">Phase: <strong id="phase">lobby</strong> · Round <strong id="roundNum">0</strong> / <strong id="totalRoundsLabel">3</strong></p>
+      <p class="status-line hint" id="timerLine">—</p>
+      <div class="row">
+        <button id="startRound" class="primary">Start round</button>
+        <button id="endRound" class="ghost" disabled>End round early</button>
+        <button id="endGame" class="danger">End game</button>
+        <button id="resetGame" class="ghost">Reset game</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Live scores</h2>
+      <div class="score-grid" id="scoreGrid"></div>
+    </section>
+
+    <section class="card">
+      <h2>Round words (after round ends)</h2>
+      <div id="lastRoundInfo" class="hint">No round finished yet.</div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/client.js"></script>
+  <script src="/js/host.js"></script>
+</body>
+</html>

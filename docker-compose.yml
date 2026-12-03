@@ -1,0 +1,10 @@
+services:
+  boggle:
+    build: .
+    image: boggle:latest
+    container_name: boggle
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
