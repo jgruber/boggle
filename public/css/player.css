@@ -136,6 +136,19 @@ body.player .card { padding: 12px; }
 /* ---- waiting view ---- */
 #waiting { display: flex; flex-direction: column; gap: 10px; }
 .waiting-head .row { margin-top: 10px; }
+/* Action row (Start round / Back to lobby) spans the full card width so the
+   primary button is the same visual width as a scoreline row below it. */
+.waiting-head .row.actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.waiting-head .row.actions button {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 1.05rem;
+}
+.waiting-head .row.actions button.big { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.02em; }
 .waiting-scoreboard {
   margin-top: 10px;
   display: flex;

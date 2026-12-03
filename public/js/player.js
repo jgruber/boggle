@@ -109,7 +109,22 @@
     if (!name) { $readyStatus.textContent = 'Please type a name.'; return; }
     saveName(name);
     sock.emit('player:setName', { slot, name, ready: true });
-    $readyStatus.textContent = 'Ready! Waiting for the host…';
+    $readyStatus.textContent = 'Ready!';
+    // Optimistically transition out of the name-entry card into the waiting
+    // view so the Start button is on screen immediately — the next broadcast
+    // will reconcile the server view. Scroll the start area into view on
+    // phones where the scoreboard pushes it below the fold.
+    $nameEntry.hidden = true;
+    $waiting.hidden = false;
+    if (BGL.state && BGL.state.players && BGL.state.players[slot]) {
+      BGL.state.players[slot].ready = true;
+      BGL.state.players[slot].name = name;
+      BGL.state.players[slot].joined = true;
+      renderWaiting(BGL.state);
+    }
+    requestAnimationFrame(() => {
+      if ($waiting.scrollIntoView) $waiting.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
   $pickSlotBtn.addEventListener('click', () => {
     $nameEntry.hidden = true;
