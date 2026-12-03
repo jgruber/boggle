@@ -505,6 +505,12 @@ function resetGame(room) {
     p.totalScore = 0;
     p.roundWords = [];
     p.pastRounds = [];
+    // A reset opens the lobby for a fresh roster — wipe identity too.
+    // Disconnects alone never wipe identity; the player can keep the
+    // same seat across wifi hiccups or a brief phone-locked period.
+    p.name = '';
+    p.joined = false;
+    p.ready = false;
   }
 }
 
@@ -531,9 +537,8 @@ io.on('connection', (socket) => {
   socket.data.slot = null;
 
   // When a client drops, re-broadcast so the board's "connected" derivation
-  // reflects reality. The socket is still in its rooms at `disconnecting`
-  // time (Socket.IO removes it just afterwards), so we schedule the
-  // broadcast for the next tick.
+  // reflects reality. Identity (name/joined/ready) is left alone — it only
+  // gets wiped on an explicit reset.
   socket.on('disconnect', () => {
     const code = socket.data.room;
     if (!code) return;

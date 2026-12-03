@@ -61,16 +61,16 @@
       const url = playerPageUrl(i);
       const card = document.createElement('div');
       card.className = 'qr-card';
-      // "Ready"/joined labels are gated on `connected` — a player whose
-      // socket has dropped must log back in before we trust their status.
+      // Only live, connected sockets get a named label. A slot without a
+      // current socket just says "waiting…" — same as a never-claimed slot —
+      // so a new player walking up to the QR sees an empty invitation
+      // rather than the last occupant's leftover name. The server wipes
+      // identity after a short grace so this is honest, not just visual.
       let status;
       if (p && p.connected && p.ready) {
         status = '<div class="status ready">✓ Ready</div>';
       } else if (p && p.connected && p.joined) {
         status = `<div class="status joined">${escapeHtml(p.name || '(no name)')}</div>`;
-      } else if (p && !p.connected && (p.ready || p.joined)) {
-        // Had been here, but their socket is gone — invite them back.
-        status = `<div class="status disconnected">Scan to re-join${p.name ? ' (' + escapeHtml(p.name) + ')' : ''}</div>`;
       } else {
         status = '<div class="status">waiting…</div>';
       }

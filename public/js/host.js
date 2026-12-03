@@ -82,16 +82,20 @@
       const p = state.players[i];
       const live = !!p.connected;
       const chip = document.createElement('div');
-      chip.className = 'player-chip' + (live && p.ready ? ' ready' : '') + (!live && (p.ready || p.joined) ? ' offline' : '');
-      const label = !live && (p.ready || p.joined)
-        ? 'offline'
-        : live && p.ready
-          ? 'ready'
-          : live && p.joined
-            ? 'joined'
-            : 'waiting';
+      // Only live, connected sockets get a named label — a disconnected
+      // slot is treated as empty and reads "waiting" so a fresh player
+      // can take it next round.
+      chip.className = 'player-chip' + (live && p.ready ? ' ready' : '');
+      const label = live && p.ready
+        ? 'ready'
+        : live && p.joined
+          ? 'joined'
+          : 'waiting';
+      const name = live && (p.ready || p.joined) && p.name
+        ? p.name
+        : `Player ${i + 1}`;
       chip.innerHTML =
-        `<span>${esc(p.name || `Player ${i + 1}`)}</span>` +
+        `<span>${esc(name)}</span>` +
         `<span class="state">${label}</span>`;
       $playersMini.appendChild(chip);
     }

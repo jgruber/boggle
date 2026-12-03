@@ -76,16 +76,13 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'primary';
-      // Three states:
-      //   live owner      → disabled, shows their name
-      //   previously joined but offline → "Rejoin as <name>", GHOST style
-      //   empty slot      → "Player N"
+      // Only a slot held by a currently-connected socket is treated as
+      // taken; a slot whose player has disconnected is empty and anyone
+      // can walk up and claim it. The server wipes identity after a short
+      // grace so the empty-slot case is the stable common state.
       if (p && p.joined && p.connected) {
         b.disabled = true;
         b.textContent = `Player ${i + 1} · ${p.name || 'taken'}`;
-      } else if (p && p.joined && !p.connected) {
-        b.className = 'ghost';
-        b.textContent = `↩ Rejoin as ${p.name || `Player ${i + 1}`}`;
       } else {
         b.textContent = `Player ${i + 1}`;
       }
