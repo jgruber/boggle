@@ -80,11 +80,19 @@
     $playersMini.innerHTML = '';
     for (let i = 0; i < state.numPlayers; i++) {
       const p = state.players[i];
+      const live = !!p.connected;
       const chip = document.createElement('div');
-      chip.className = 'player-chip' + (p.ready ? ' ready' : '');
+      chip.className = 'player-chip' + (live && p.ready ? ' ready' : '') + (!live && (p.ready || p.joined) ? ' offline' : '');
+      const label = !live && (p.ready || p.joined)
+        ? 'offline'
+        : live && p.ready
+          ? 'ready'
+          : live && p.joined
+            ? 'joined'
+            : 'waiting';
       chip.innerHTML =
         `<span>${esc(p.name || `Player ${i + 1}`)}</span>` +
-        `<span class="state">${p.ready ? 'ready' : p.joined ? 'joined' : 'waiting'}</span>`;
+        `<span class="state">${label}</span>`;
       $playersMini.appendChild(chip);
     }
   }

@@ -38,6 +38,7 @@ body.board main {
 }
 .qr-card .player-link:hover { background: var(--accent); color: #211a04; }
 .qr-card .status { font-size: 0.9rem; color: var(--dim); }
+.qr-card .status.disconnected { color: var(--warn); font-style: italic; }
 .qr-card .status.joined { color: var(--info); }
 .qr-card .status.ready { color: var(--good); font-weight: 700; }
 

@@ -52,8 +52,10 @@ body.host .host-main {
   overflow: hidden;
 }
 .host .player-chip.ready { border-color: var(--good); }
+.host .player-chip.offline { border-color: var(--warn); opacity: 0.75; }
 .host .player-chip .state { color: var(--dim); font-size: 0.8rem; }
 .host .player-chip.ready .state { color: var(--good); font-weight: 700; }
+.host .player-chip.offline .state { color: var(--warn); font-weight: 700; }
 
 .host .score-grid {
   display: grid;

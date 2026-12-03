@@ -206,16 +206,35 @@ function sanitizeCode(code) {
   return String(code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
 }
 
+function connectedSlotsFor(room) {
+  // Which player slots currently have at least one live player socket in the
+  // room. Used to label "Ready" only when a player is actually reachable —
+  // stale ready-flags from closed tabs don't linger on the board.
+  const out = new Set();
+  const sockets = io && io.sockets && io.sockets.adapter.rooms.get(room.code);
+  if (!sockets) return out;
+  for (const sid of sockets) {
+    const s = io.sockets.sockets.get(sid);
+    if (!s) continue;
+    if (s.data && s.data.role === 'player' && typeof s.data.slot === 'number') {
+      out.add(s.data.slot);
+    }
+  }
+  return out;
+}
+
 function publicState(room, viewerSlot /* number|null */) {
   // Player word lists during live play are private per-player: each phone sees
   // only its own `roundWords`. The board and the host see nothing but counts
   // and scores. At the end of a round everything in `lastRound` becomes public.
+  const connected = connectedSlotsFor(room);
   const players = room.players.map((p, i) => {
     const base = {
       slot: p.slot,
       name: p.name,
       joined: p.joined,
       ready: p.ready,
+      connected: connected.has(p.slot),
       roundScore: p.roundScore,
       totalScore: p.totalScore,
       wordCount: p.roundWords.length,
@@ -510,6 +529,18 @@ io.on('connection', (socket) => {
   socket.data.room = null;
   socket.data.role = null;
   socket.data.slot = null;
+
+  // When a client drops, re-broadcast so the board's "connected" derivation
+  // reflects reality. The socket is still in its rooms at `disconnecting`
+  // time (Socket.IO removes it just afterwards), so we schedule the
+  // broadcast for the next tick.
+  socket.on('disconnect', () => {
+    const code = socket.data.room;
+    if (!code) return;
+    const room = rooms.get(code);
+    if (!room) return;
+    setImmediate(() => broadcast(room));
+  });
 
   socket.on('join', ({ code, role, slot, passphrase }, cb) => {
     const wanted = (code || DEFAULT_ROOM).toUpperCase();

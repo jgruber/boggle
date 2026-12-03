@@ -61,11 +61,19 @@
       const url = playerPageUrl(i);
       const card = document.createElement('div');
       card.className = 'qr-card';
-      const status = p && p.ready
-        ? '<div class="status ready">✓ Ready</div>'
-        : p && p.joined
-          ? `<div class="status joined">${escapeHtml(p.name || '(no name)')}</div>`
-          : '<div class="status">waiting…</div>';
+      // "Ready"/joined labels are gated on `connected` — a player whose
+      // socket has dropped must log back in before we trust their status.
+      let status;
+      if (p && p.connected && p.ready) {
+        status = '<div class="status ready">✓ Ready</div>';
+      } else if (p && p.connected && p.joined) {
+        status = `<div class="status joined">${escapeHtml(p.name || '(no name)')}</div>`;
+      } else if (p && !p.connected && (p.ready || p.joined)) {
+        // Had been here, but their socket is gone — invite them back.
+        status = `<div class="status disconnected">Scan to re-join${p.name ? ' (' + escapeHtml(p.name) + ')' : ''}</div>`;
+      } else {
+        status = '<div class="status">waiting…</div>';
+      }
       card.innerHTML =
         `<h3>Player ${i + 1}</h3>` +
         `<img src="/qr?data=${encodeURIComponent(url)}" alt="QR for player ${i + 1}" />` +
