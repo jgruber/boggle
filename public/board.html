@@ -59,8 +59,21 @@
           <div class="between-score" id="betweenScore">0 pts</div>
         </div>
       </div>
-      <div class="between-grids" id="betweenGrids"></div>
-      <p class="hint">Host: tap <b>Start round</b> to continue.</p>
+      <div id="longestBoard" class="longest-board" hidden></div>
+      <table class="counts-table" id="countsTable">
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th class="common"><span class="dot"></span>Common</th>
+            <th class="unique"><span class="dot"></span>Unique</th>
+            <th class="missed"><span class="dot"></span>Missed</th>
+            <th>Round</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="countsBody"></tbody>
+      </table>
+      <p class="hint">Anybody: start the next round from your phone.</p>
     </section>
 
     <!-- Final game-over winner banner -->

@@ -106,33 +106,32 @@ async function main() {
   // Wait one tick for broadcasts.
   await new Promise((r) => setTimeout(r, 100));
 
-  // Start the round.
+  // Start the round FROM A PLAYER'S PHONE (not the host) — confirms the
+  // player-driven start path works.
   const startOk = await new Promise((resolve) => {
-    host.emit('host:startRound', {}, (r) => resolve(r));
+    p0.emit('player:startRound', {}, (r) => resolve(r));
   });
-  assert.ok(startOk && startOk.ok, 'start round ok');
-  console.log('[smoke] round started');
+  assert.ok(startOk && startOk.ok, 'player:startRound ok: ' + JSON.stringify(startOk));
+  console.log('[smoke] round started by player');
 
-  // Grab the current state from one of the clients so we know the grid.
-  const gridState = await new Promise((resolve) => {
-    p0.once('state', (s) => resolve(s));
-  });
-  assert.ok(gridState.grid && gridState.grid.length === 4, 'got grid');
+  // Read grid directly from the server's in-process state — client state
+  // events race with the ack and aren't the thing we're testing here.
+  const srvRoom = srv.rooms.get('TESTROOM');
+  assert.ok(srvRoom && srvRoom.grid && srvRoom.grid.length === 4, 'got grid');
+  assert.strictEqual(srvRoom.phase, 'playing', 'phase should be playing');
+  console.log('[smoke] grid is: ' + srvRoom.grid.map((r) => r.join(' ')).join(' / '));
 
-  // Try submitting every dictionary word up to length 6 that fits the board,
-  // for a small sample. (The server does the work; we just want ONE accepted.)
-  const flat = gridState.grid.map((r) => r.join('')).join('');
-  console.log('[smoke] grid is: ' + gridState.grid.map((r) => r.join(' ')).join(' / '));
-
-  // Easy approach: enumerate up to a few short dictionary words that pass
-  // isOnBoard — the DICTIONARY is a Set on the server; we re-use it directly.
+  // Enumerate up to a few short dictionary words that pass isOnBoard. Longer
+  // ones first so we have a "longest word" that isn't the same as the
+  // "common word" played by Alice.
   const sampleWords = [];
   for (const w of srv.DICTIONARY) {
-    if (w.length < 3 || w.length > 6) continue;
-    if (srv.isOnBoard(w, gridState.grid)) sampleWords.push(w);
-    if (sampleWords.length >= 3) break;
+    if (w.length < 3 || w.length > 8) continue;
+    if (srv.isOnBoard(w, srvRoom.grid)) sampleWords.push(w);
+    if (sampleWords.length >= 6) break;
   }
-  console.log('[smoke] candidate valid words: ' + sampleWords.join(', '));
+  sampleWords.sort((a, b) => b.length - a.length); // longest first
+  console.log('[smoke] candidate valid words (longest first): ' + sampleWords.join(', '));
 
   if (sampleWords.length) {
     const target = sampleWords[0];
@@ -161,19 +160,51 @@ async function main() {
   assert.ok(!bad.ok, 'gibberish rejected');
   console.log('[smoke] gibberish rejected (' + bad.error + ')');
 
-  // End the round early; verify we land on 'over' (totalRounds was 1).
+  // Have the OTHER player also submit a word that's on the board so we can
+  // exercise the common/unique/missed categorization and the longest-word
+  // bonus. If no valid short word exists for them, we just skip.
+  if (sampleWords.length >= 2) {
+    const uniqueForBob = sampleWords[1]; // different word than Alice's
+    const ans = await new Promise((resolve) => {
+      p1.emit('player:submitWord', { slot: 1, word: uniqueForBob }, (r) => resolve(r));
+    });
+    console.log('[smoke] bob submitted "' + uniqueForBob + '": ' + (ans.ok ? 'ok' : ans.error));
+    // Alice also tries bob's word — makes a common one.
+    const ans2 = await new Promise((resolve) => {
+      p0.emit('player:submitWord', { slot: 0, word: uniqueForBob }, (r) => resolve(r));
+    });
+    console.log('[smoke] alice also submitted "' + uniqueForBob + '": ' + (ans2.ok ? 'ok' : ans2.error));
+  }
+
+  // End the round early; verify we land on 'over' (totalRounds was 1) and that
+  // lastRound carries the new categorized fields + longest-word bonus data.
   await new Promise((resolve) => host.emit('host:endRound', {}, resolve));
-  await new Promise((r) => setTimeout(r, 100));
-  const finalState = await new Promise((resolve) => {
-    p0.once('state', (s) => resolve(s));
-    host.emit('host:endRound', {}, () => {}); // no-op but triggers a broadcast if needed
-    setTimeout(() => resolve(null), 500);
-  });
-  // Check via the shared module reference since broadcast listener timing is racy.
+  await new Promise((r) => setTimeout(r, 150));
+
   const room = srv.rooms.get('TESTROOM');
   assert.ok(room, 'test room exists');
   assert.ok(['between', 'over'].includes(room.phase), 'phase after endRound: ' + room.phase);
   console.log('[smoke] phase after endRound: ' + room.phase);
+
+  assert.ok(room.lastRound, 'lastRound populated');
+  assert.ok(Array.isArray(room.lastRound.results), 'results is an array');
+  for (const r of room.lastRound.results) {
+    assert.ok(Array.isArray(r.common), 'result has common array');
+    assert.ok(Array.isArray(r.unique), 'result has unique array');
+    assert.ok(Array.isArray(r.missed), 'result has missed array');
+    assert.ok(typeof r.commonCount === 'number', 'commonCount is a number');
+    // common + unique should equal words.length
+    assert.strictEqual(r.common.length + r.unique.length, r.words.length,
+      `common+unique = words for ${r.name}`);
+  }
+  console.log('[smoke] categorization populated: ' +
+    room.lastRound.results.map((r) => `${r.name}:${r.commonCount}/${r.uniqueCount}/${r.missedCount}`).join(' '));
+
+  if (room.lastRound.longest) {
+    console.log('[smoke] longest-word bonus: ' + JSON.stringify(room.lastRound.longest));
+    assert.strictEqual(room.lastRound.longest.bonusPoints, 1);
+    assert.ok(room.lastRound.longest.slots.length >= 1);
+  }
 
   host.close(); p0.close(); p1.close();
   srv.server.close();

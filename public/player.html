@@ -35,10 +35,33 @@
     </section>
 
     <!-- Waiting between rounds / game over -->
-    <section id="waiting" class="card" hidden>
-      <h2 id="waitingTitle">Get ready</h2>
-      <p class="hint" id="waitingMsg">Waiting for host to start the round…</p>
-      <div id="waitingScoreboard" class="waiting-scoreboard"></div>
+    <section id="waiting" hidden>
+      <div class="card waiting-head">
+        <h2 id="waitingTitle">Get ready</h2>
+        <p class="hint" id="waitingMsg">Waiting for someone to start the round…</p>
+        <div class="row">
+          <button id="playerStartBtn" class="primary" type="button">Start round</button>
+          <button id="playerResetBtn" class="ghost" type="button" hidden>Back to lobby</button>
+        </div>
+        <div id="longestBanner" class="longest-banner" hidden></div>
+        <div id="waitingScoreboard" class="waiting-scoreboard"></div>
+      </div>
+
+      <div class="card review" id="reviewCard" hidden>
+        <h3 class="review-title">Round review</h3>
+        <div class="review-section">
+          <h4 class="review-head common"><span class="dot"></span>Yours · also found by others</h4>
+          <ul class="review-list common" id="reviewCommon"></ul>
+        </div>
+        <div class="review-section">
+          <h4 class="review-head unique"><span class="dot"></span>Yours · only you found</h4>
+          <ul class="review-list unique" id="reviewUnique"></ul>
+        </div>
+        <div class="review-section">
+          <h4 class="review-head missed"><span class="dot"></span>Others found · you missed</h4>
+          <ul class="review-list missed" id="reviewMissed"></ul>
+        </div>
+      </div>
     </section>
 
     <!-- Live play panel -->

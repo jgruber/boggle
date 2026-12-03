@@ -134,20 +134,90 @@ body.player .card { padding: 12px; }
 .wordlist li .pts { color: var(--dim); font-size: 0.8rem; }
 
 /* ---- waiting view ---- */
+#waiting { display: flex; flex-direction: column; gap: 10px; }
+.waiting-head .row { margin-top: 10px; }
 .waiting-scoreboard {
   margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.waiting-scoreboard .row {
+.waiting-scoreboard .scoreline {
   display: flex;
   justify-content: space-between;
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
   border-radius: 8px;
-  margin: 0;
 }
-.waiting-scoreboard .row.me { border-color: var(--accent); }
-.waiting-scoreboard .row.winner { background: rgba(245, 200, 66, 0.15); border-color: var(--accent); font-weight: 700; }
+.waiting-scoreboard .scoreline.me { border-color: var(--accent); }
+.waiting-scoreboard .scoreline.winner { background: rgba(245, 200, 66, 0.15); border-color: var(--accent); font-weight: 700; }
+
+/* Longest-word bonus banner (shown to everyone on the waiting view). */
+.longest-banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(245, 200, 66, 0.12);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  line-height: 1.4;
+}
+.longest-banner .label {
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.longest-banner .words { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-weight: 700; }
+.longest-banner .credit { color: var(--dim); font-size: 0.85rem; }
+.longest-banner.mine { background: rgba(34, 197, 94, 0.14); border-color: var(--good); }
+.longest-banner.mine .label { color: var(--good); }
+
+/* ---- round review (categorized word lists on the phone) ---- */
+.review-title { margin: 0; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; }
+.review-section + .review-section { margin-top: 10px; }
+.review-head {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.review-head .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.review-head.common .dot { background: var(--dim); }
+.review-head.unique .dot { background: var(--good); }
+.review-head.missed .dot { background: var(--bad); }
+.review-head.common { color: var(--dim); }
+.review-head.unique { color: var(--good); }
+.review-head.missed { color: var(--bad); }
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 2px 8px;
+  max-height: 32vh;
+  overflow-y: auto;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+}
+.review-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+.review-list li .pts { font-size: 0.75rem; opacity: 0.7; }
+.review-list.common li { color: var(--dim); }
+.review-list.unique li { color: var(--good); }
+.review-list.missed li { color: var(--bad); }
+.review-list li.empty { grid-column: 1 / -1; color: var(--dim); text-align: center; font-style: italic; opacity: 0.7; padding: 4px; }

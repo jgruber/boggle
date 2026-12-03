@@ -248,52 +248,86 @@ body.board main {
 .between-winner { font-size: 2.2rem; font-weight: 800; color: var(--accent); }
 .between-score { font-size: 1.1rem; color: var(--good); }
 
-.between-grids {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
+/* ---- longest-word banner ---- */
+.longest-board {
+  background: linear-gradient(90deg, rgba(245, 200, 66, 0.22), rgba(245, 200, 66, 0.06));
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
 }
-.between-card {
+.longest-board .label {
+  color: var(--accent);
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+.longest-board .word {
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  font-weight: 900;
+  font-family: "Georgia", "Times New Roman", serif;
+  letter-spacing: 0.05em;
+  color: var(--fg);
+}
+.longest-board .credit { color: var(--dim); }
+.longest-board .credit strong { color: var(--fg); }
+.longest-board .bonus {
+  margin-left: auto;
+  background: var(--accent);
+  color: #211a04;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+/* ---- counts table ---- */
+.counts-table {
+  width: 100%;
+  border-collapse: collapse;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 14px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
-.between-card.winner-card {
-  border-color: var(--accent);
-  background: linear-gradient(180deg, rgba(245, 200, 66, 0.15), rgba(245, 200, 66, 0.04));
+.counts-table th,
+.counts-table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
 }
-.between-card h3 {
-  margin: 0 0 6px;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.between-card .score {
-  color: var(--good);
-  font-size: 1rem;
+.counts-table th {
+  color: var(--dim);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   font-weight: 700;
+  background: rgba(0, 0, 0, 0.2);
 }
-.between-card .wordlist {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 3px 10px;
-  max-height: 50vh;
-  overflow-y: auto;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 0.9rem;
+.counts-table th .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
 }
-.between-card .wordlist li {
-  display: flex;
-  justify-content: space-between;
-  padding: 2px 0;
-  border-bottom: 1px dotted rgba(255, 255, 255, 0.08);
-}
-.between-card .wordlist li .pts { color: var(--dim); font-size: 0.8rem; }
+.counts-table th.common .dot { background: var(--dim); }
+.counts-table th.unique .dot { background: var(--good); }
+.counts-table th.missed .dot { background: var(--bad); }
+.counts-table tbody tr:last-child td { border-bottom: 0; }
+.counts-table .player-name { font-weight: 700; }
+.counts-table .player-name.winner::before { content: '🏆 '; }
+.counts-table td.common-c { color: var(--dim); font-weight: 700; }
+.counts-table td.unique-c { color: var(--good); font-weight: 700; }
+.counts-table td.missed-c { color: var(--bad); font-weight: 700; }
+.counts-table td.round-c { color: var(--accent); font-weight: 800; }
+.counts-table td.total-c { color: var(--fg); font-weight: 700; }
+.counts-table td { font-size: 1.1rem; }
 
 /* ---- game-over overlay ---- */
 .winner-overlay {

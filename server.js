@@ -31,7 +31,8 @@ const WORDS_FILE = process.env.WORDS_FILE || path.join(__dirname, 'data', 'words
 const MAX_PLAYERS = 8;
 const MIN_WORD_LEN = 3;
 const DEFAULT_ROUND_SECONDS = 180;
-const DEFAULT_TOTAL_ROUNDS = 3;
+const DEFAULT_TOTAL_ROUNDS = 5;
+const LONGEST_WORD_BONUS = 1;
 
 // ---------- dictionary ----------
 // Loaded once at boot. Keys are lowercase a-z strings, length >= 3.
@@ -362,26 +363,94 @@ function endRound(room) {
   clearRoundTimer(room);
   if (room.phase !== 'playing') return;
   room.roundEndsAt = null;
-  // Snapshot per-player round results for display.
   const active = room.players.slice(0, room.numPlayers);
-  const results = active.map((p) => ({
-    slot: p.slot,
-    name: p.name || `Player ${p.slot + 1}`,
-    roundScore: p.roundScore,
-    words: p.roundWords.slice(),
-  }));
-  // Winner = highest roundScore (ties → lowest slot).
+
+  // Build word -> Set(slots who found it). The categorization below is derived
+  // from this, as is the longest-word bonus.
+  const wordFinders = new Map();
+  for (const p of active) {
+    for (const { word } of p.roundWords) {
+      if (!wordFinders.has(word)) wordFinders.set(word, new Set());
+      wordFinders.get(word).add(p.slot);
+    }
+  }
+
+  // Longest word(s). A tie awards the bonus to every player who found a word
+  // of that max length — nobody who typed the longest word misses out.
+  let maxLen = 0;
+  for (const w of wordFinders.keys()) if (w.length > maxLen) maxLen = w.length;
+  const longestWords = [...wordFinders.keys()].filter((w) => w.length === maxLen).sort();
+  const longestBonusSlots = new Set();
+  for (const w of longestWords) for (const s of wordFinders.get(w)) longestBonusSlots.add(s);
+  // Apply the bonus BEFORE the round-score snapshot so results[].roundScore
+  // already reflects it, and so the end-of-round winner can be the player that
+  // the bonus tips over the top.
+  if (maxLen > 0) {
+    for (const slot of longestBonusSlots) {
+      const p = room.players[slot];
+      if (p) p.roundScore += LONGEST_WORD_BONUS;
+    }
+  }
+
+  // Per-player categorization:
+  //   common = my words that someone else also found
+  //   unique = my words nobody else found
+  //   missed = words I didn't find that at least one other player did
+  const results = active.map((p) => {
+    const mine = new Set(p.roundWords.map((w) => w.word));
+    const common = [], unique = [], missed = [];
+    for (const [word, finders] of wordFinders) {
+      const points = scoreForWord(word);
+      if (mine.has(word)) {
+        if (finders.size >= 2) common.push({ word, points });
+        else unique.push({ word, points });
+      } else {
+        // foundBy is the slots that got this word. Carried for UI annotation
+        // if a client wants it; the player phone currently just shows the word.
+        missed.push({ word, points, foundBy: [...finders].sort() });
+      }
+    }
+    const byPtsThenWord = (a, b) => (b.points - a.points) || a.word.localeCompare(b.word);
+    common.sort(byPtsThenWord);
+    unique.sort(byPtsThenWord);
+    missed.sort(byPtsThenWord);
+    return {
+      slot: p.slot,
+      name: p.name || `Player ${p.slot + 1}`,
+      roundScore: p.roundScore,            // includes longest bonus
+      wordCount: p.roundWords.length,
+      commonCount: common.length,
+      uniqueCount: unique.length,
+      missedCount: missed.length,
+      words: p.roundWords.slice(),
+      common, unique, missed,
+      longestBonus: longestBonusSlots.has(p.slot) ? LONGEST_WORD_BONUS : 0,
+    };
+  });
+
+  // Winner = highest post-bonus roundScore (ties → lowest slot).
   let winnerSlot = 0;
   for (let i = 1; i < results.length; i++) {
     if (results[i].roundScore > results[winnerSlot].roundScore) winnerSlot = i;
   }
-  room.lastRound = { winnerSlot, results };
-  // Bank round scores into totalScore for each player, then archive the round.
+
+  room.lastRound = {
+    winnerSlot,
+    longest: maxLen > 0 ? {
+      words: longestWords,
+      slots: [...longestBonusSlots].sort(),
+      length: maxLen,
+      bonusPoints: LONGEST_WORD_BONUS,
+    } : null,
+    results,
+  };
+
+  // Bank round scores into totalScore and archive the player's words.
   for (const p of active) {
     p.totalScore += p.roundScore;
     p.pastRounds.push(p.roundWords.slice());
   }
-  // If that was the last round, end the game.
+
   if (room.roundNum >= room.totalRounds) {
     finishGame(room);
   } else {
@@ -573,6 +642,40 @@ io.on('connection', (socket) => {
     pl.ready = !!ready;
     socket.data.slot = slot;
     broadcast(room);
+  });
+
+  // Any joined player can start the game (or the next round). Mirrors
+  // host:startRound but checks the caller is actually sitting in a slot.
+  socket.on('player:startRound', (_, cb) => {
+    const room = getRoom(socket.data.room);
+    const slot = socket.data.slot;
+    const pl = typeof slot === 'number' ? room.players[slot] : null;
+    if (!pl || !pl.joined) {
+      if (cb) cb({ ok: false, error: 'not_a_player' });
+      return;
+    }
+    if (room.phase === 'playing') {
+      if (cb) cb({ ok: false, error: 'already_playing' });
+      return;
+    }
+    if (room.phase === 'over') resetGame(room);
+    startRound(room);
+    if (cb) cb({ ok: true });
+  });
+
+  // Any joined player can reset back to the lobby — useful if everyone agrees
+  // to restart mid-game or after a game is over.
+  socket.on('player:resetGame', (_, cb) => {
+    const room = getRoom(socket.data.room);
+    const slot = socket.data.slot;
+    const pl = typeof slot === 'number' ? room.players[slot] : null;
+    if (!pl || !pl.joined) {
+      if (cb) cb({ ok: false, error: 'not_a_player' });
+      return;
+    }
+    resetGame(room);
+    broadcast(room);
+    if (cb) cb({ ok: true });
   });
 
   // Word submission: respond with per-guess { ok, error, points } for fast UI

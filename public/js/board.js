@@ -19,7 +19,8 @@
   const $betweenRoundNum = document.getElementById('betweenRoundNum');
   const $betweenWinner = document.getElementById('betweenWinner');
   const $betweenScore = document.getElementById('betweenScore');
-  const $betweenGrids = document.getElementById('betweenGrids');
+  const $longestBoard = document.getElementById('longestBoard');
+  const $countsBody = document.getElementById('countsBody');
 
   const $winner = document.getElementById('winner');
   const $winnerName = document.getElementById('winnerName');
@@ -176,27 +177,52 @@
     $betweenRoundNum.textContent = state.roundNum;
     const winner = lr.results[lr.winnerSlot] || lr.results[0];
     $betweenWinner.textContent = winner ? winner.name : '—';
-    $betweenScore.textContent = winner ? `${winner.roundScore} pts · ${winner.words.length} words` : '0 pts';
+    $betweenScore.textContent = winner ? `${winner.roundScore} pts` : '0 pts';
 
-    $betweenGrids.innerHTML = '';
-    // Winner first, then everyone else in score order.
+    // ---- longest-word banner ----
+    if (lr.longest && lr.longest.words && lr.longest.words.length) {
+      const L = lr.longest;
+      const names = L.slots
+        .map((s) => (state.players[s] ? (state.players[s].name || `Player ${s + 1}`) : `Player ${s + 1}`))
+        .join(', ');
+      $longestBoard.hidden = false;
+      $longestBoard.innerHTML =
+        `<div><div class="label">Longest word${L.words.length > 1 ? 's' : ''}</div>` +
+        `<div class="word">${L.words.map((w) => escapeHtml(w.toUpperCase())).join(' · ')}</div>` +
+        `<div class="credit">by <strong>${escapeHtml(names)}</strong> · ${L.length} letters</div></div>` +
+        `<div class="bonus">+${L.bonusPoints} bonus</div>`;
+    } else {
+      $longestBoard.hidden = true;
+      $longestBoard.innerHTML = '';
+    }
+
+    // ---- counts table ----
+    $countsBody.innerHTML = '';
     const ordered = lr.results.slice().sort((a, b) => {
       if (a.slot === lr.winnerSlot) return -1;
       if (b.slot === lr.winnerSlot) return 1;
       return b.roundScore - a.roundScore;
     });
     for (const r of ordered) {
-      const card = document.createElement('div');
-      card.className = 'between-card' + (r.slot === lr.winnerSlot ? ' winner-card' : '');
-      const wordsHtml = r.words
-        .slice()
-        .sort((a, b) => b.points - a.points || a.word.localeCompare(b.word))
-        .map((w) => `<li><span>${escapeHtml(w.word)}</span><span class="pts">+${w.points}</span></li>`)
-        .join('');
-      card.innerHTML =
-        `<h3>${escapeHtml(r.name)} <span class="score">${r.roundScore} pts</span></h3>` +
-        `<ul class="wordlist">${wordsHtml || '<li class="hint">(no words)</li>'}</ul>`;
-      $betweenGrids.appendChild(card);
+      const tr = document.createElement('tr');
+      const nameClass = r.slot === lr.winnerSlot ? 'player-name winner' : 'player-name';
+      // Fall back to counting from the lists if the server didn't include
+      // the per-row count summary (older server would send undefined).
+      const common = r.commonCount != null ? r.commonCount : (r.common ? r.common.length : 0);
+      const unique = r.uniqueCount != null ? r.uniqueCount : (r.unique ? r.unique.length : 0);
+      const missed = r.missedCount != null ? r.missedCount : (r.missed ? r.missed.length : 0);
+      // Pull the player's running total out of state.players — results[] has
+      // only roundScore (the just-ended round).
+      const pl = state.players[r.slot];
+      const total = pl ? pl.totalScore : 0;
+      tr.innerHTML =
+        `<td class="${nameClass}">${escapeHtml(r.name)}</td>` +
+        `<td class="common-c">${common}</td>` +
+        `<td class="unique-c">${unique}</td>` +
+        `<td class="missed-c">${missed}</td>` +
+        `<td class="round-c">${r.roundScore}</td>` +
+        `<td class="total-c">${total}</td>`;
+      $countsBody.appendChild(tr);
     }
   }
 

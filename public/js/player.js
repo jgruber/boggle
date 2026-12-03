@@ -18,6 +18,24 @@
   const $waitingTitle = document.getElementById('waitingTitle');
   const $waitingMsg = document.getElementById('waitingMsg');
   const $waitingScoreboard = document.getElementById('waitingScoreboard');
+  const $playerStartBtn = document.getElementById('playerStartBtn');
+  const $playerResetBtn = document.getElementById('playerResetBtn');
+  const $longestBanner = document.getElementById('longestBanner');
+  const $reviewCard = document.getElementById('reviewCard');
+  const $reviewCommon = document.getElementById('reviewCommon');
+  const $reviewUnique = document.getElementById('reviewUnique');
+  const $reviewMissed = document.getElementById('reviewMissed');
+
+  $playerStartBtn.addEventListener('click', () => {
+    $playerStartBtn.disabled = true;
+    sock.emit('player:startRound', {}, (r) => {
+      $playerStartBtn.disabled = false;
+      if (r && r.ok === false) alert('Could not start round: ' + (r.error || 'unknown'));
+    });
+  });
+  $playerResetBtn.addEventListener('click', () => {
+    if (confirm('Back to the lobby and clear scores?')) sock.emit('player:resetGame');
+  });
 
   const $playPanel = document.getElementById('playPanel');
   const $roundNum = document.getElementById('roundNum');
@@ -221,6 +239,8 @@
     const active = state.players.slice(0, state.numPlayers)
       .map((p) => ({ ...p }))
       .sort((a, b) => b.totalScore - a.totalScore);
+
+    // ---- title / message ----
     if (state.phase === 'over' && state.winner) {
       $waitingTitle.textContent = state.winner.slot === slot ? '🏆 You won!' : 'Game over';
       $waitingMsg.textContent =
@@ -237,16 +257,80 @@
         : 'Waiting for the next round…';
     } else {
       $waitingTitle.textContent = 'Get ready';
-      $waitingMsg.textContent = 'Waiting for the host to start the round…';
+      $waitingMsg.textContent = 'Anybody can tap Start to begin the round.';
     }
+
+    // ---- Start / Reset buttons ----
+    // Lobby → start game. Between → start next round. Over → new game.
+    if (state.phase === 'over') {
+      $playerStartBtn.textContent = 'Start a new game';
+      $playerStartBtn.hidden = false;
+      $playerResetBtn.hidden = true;
+    } else if (state.phase === 'between') {
+      $playerStartBtn.textContent = `Start round ${state.roundNum + 1}`;
+      $playerStartBtn.hidden = false;
+      $playerResetBtn.hidden = false;
+    } else {
+      $playerStartBtn.textContent = 'Start round 1';
+      $playerStartBtn.hidden = false;
+      $playerResetBtn.hidden = true;
+    }
+
+    // ---- longest-word banner ----
+    if (lr && lr.longest && lr.longest.words && lr.longest.words.length) {
+      const L = lr.longest;
+      const names = L.slots
+        .map((s) => (state.players[s] ? (state.players[s].name || `Player ${s + 1}`) : `Player ${s + 1}`))
+        .join(', ');
+      const mine = L.slots.includes(slot);
+      $longestBanner.className = 'longest-banner' + (mine ? ' mine' : '');
+      $longestBanner.hidden = false;
+      $longestBanner.innerHTML =
+        `<div class="label">Longest word · +${L.bonusPoints} bonus</div>` +
+        `<div class="words">${L.words.map((w) => escapeHtml(w.toUpperCase())).join(', ')}` +
+        ` <span class="hint">(${L.length} letters)</span></div>` +
+        `<div class="credit">${mine ? 'You earned the bonus' : 'Credit: '}${mine ? '' : escapeHtml(names)}</div>`;
+    } else {
+      $longestBanner.hidden = true;
+      $longestBanner.innerHTML = '';
+    }
+
+    // ---- review (color-coded) ----
+    if (lr && lr.results && lr.results[slot]) {
+      const me = lr.results[slot];
+      renderReviewList($reviewCommon, me.common, 'You got some common words, nice.');
+      renderReviewList($reviewUnique, me.unique, 'No unique finds this round.');
+      renderReviewList($reviewMissed, me.missed, 'You matched everything found! 🎉');
+      $reviewCard.hidden = false;
+    } else {
+      $reviewCard.hidden = true;
+    }
+
+    // ---- totals scoreboard ----
     for (const p of active) {
       const row = document.createElement('div');
-      row.className = 'row' + (p.slot === slot ? ' me' : '');
+      row.className = 'scoreline' + (p.slot === slot ? ' me' : '');
       if (state.winner && state.winner.slot === p.slot) row.classList.add('winner');
       row.innerHTML =
         `<span>${escapeHtml(p.name || `Player ${p.slot + 1}`)}</span>` +
         `<span>${p.totalScore} pts</span>`;
       $waitingScoreboard.appendChild(row);
+    }
+  }
+
+  function renderReviewList(el, items, emptyText) {
+    el.innerHTML = '';
+    if (!items || !items.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = emptyText;
+      el.appendChild(li);
+      return;
+    }
+    for (const w of items) {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${escapeHtml(w.word.toUpperCase())}</span><span class="pts">+${w.points}</span>`;
+      el.appendChild(li);
     }
   }
 
