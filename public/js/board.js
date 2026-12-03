@@ -68,7 +68,7 @@
       card.innerHTML =
         `<h3>Player ${i + 1}</h3>` +
         `<img src="/qr?data=${encodeURIComponent(url)}" alt="QR for player ${i + 1}" />` +
-        `<div class="hint" style="font-size:0.8rem;overflow-wrap:anywhere">${escapeHtml(url)}</div>` +
+        `<a class="player-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">User ${i + 1}</a>` +
         status;
       $qrGrid.appendChild(card);
     }

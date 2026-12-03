@@ -18,28 +18,28 @@
     <section class="card">
       <h2>Setup</h2>
       <div class="row">
-        <label>Players:
+        <label>Players
           <select id="numPlayers">
             <option>2</option><option>3</option><option>4</option><option>5</option>
             <option>6</option><option>7</option><option>8</option>
           </select>
         </label>
-        <label>Rounds:
+        <label>Rounds
           <select id="totalRounds">
             <option>1</option><option>2</option><option selected>3</option><option>4</option>
             <option>5</option><option>7</option><option>10</option>
           </select>
         </label>
-        <label>Seconds / round:
+        <label>Seconds / round
           <select id="roundSeconds">
             <option>30</option><option>60</option><option>90</option>
             <option>120</option><option selected>180</option><option>240</option><option>300</option>
           </select>
         </label>
       </div>
-      <div class="row">
-        <label style="flex:1">
-          Change room passphrase:
+      <div class="row passphrase-row">
+        <label style="flex:1 1 200px">
+          Change room passphrase
           <input id="roomPassphrase" type="text" maxlength="64" autocomplete="off" placeholder="new passphrase" data-lpignore="true" data-1p-ignore="true" data-form-type="other" name="roomSecret" />
         </label>
         <button id="setPassphrase" class="primary" type="button">Save</button>

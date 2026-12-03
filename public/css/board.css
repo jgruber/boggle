@@ -26,6 +26,17 @@ body.board main {
 }
 .qr-card img { width: 160px; height: 160px; background: #fff; padding: 6px; border-radius: 6px; }
 .qr-card h3 { margin: 0; }
+.qr-card .player-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  transition: background 0.15s, color 0.15s;
+}
+.qr-card .player-link:hover { background: var(--accent); color: #211a04; }
 .qr-card .status { font-size: 0.9rem; color: var(--dim); }
 .qr-card .status.joined { color: var(--info); }
 .qr-card .status.ready { color: var(--good); font-weight: 700; }

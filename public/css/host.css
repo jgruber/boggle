@@ -1,18 +1,44 @@
 body.host .host-main {
   padding: 16px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 16px;
   max-width: 1200px;
   margin: 0 auto;
 }
-.host .card h2 { margin-bottom: 10px; }
-.host .status-line { margin: 4px 0; }
+@media (max-width: 480px) {
+  body.host .host-main { padding: 10px; gap: 10px; }
+}
+
+/* One consistent vertical rhythm for every direct child of a card. The ad-hoc
+   per-element margins below used to collide with default <p> margins, giving
+   us "6px then 16px then 10px" step-ups within one card. */
+.host .card > * { margin: 0; }
+.host .card > * + * { margin-top: 12px; }
+.host .card h2 { font-size: 1.2rem; }
+
+/* Stacked-label pattern (text caption above the input) — mirrors the landing
+   form so Players/Rounds/Seconds + the passphrase field all share one look. */
+.host .row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.host .row label select,
+.host .row label input { font-size: 1rem; color: var(--fg); text-transform: none; letter-spacing: 0; }
+
+/* The passphrase row mixes a stacked label with free-standing buttons.
+   Align the buttons with the input (bottom of the label), not the caption. */
+.host .row.passphrase-row { align-items: flex-end; }
+
 .host .players-mini {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
-  margin-top: 10px;
 }
 .host .player-chip {
   padding: 8px 10px;
@@ -53,3 +79,7 @@ body.host .host-main {
   border-bottom: 1px dotted var(--border);
 }
 .host #lastRoundInfo .result-row.winner { color: var(--accent); font-weight: 700; }
+
+/* Children of the host's #lastRoundInfo and the top-of-card hint/status-line
+   participate in the card's 12px rhythm; we intentionally don't add their own
+   margins. These rules exist only to call that out for future editors. */
