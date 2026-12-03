@@ -1,0 +1,18 @@
+# Portainer stack for Boggle, deployed on compute3.
+# Traefik on gateway0 routes boggle.grubernet.org -> compute3:3100 via a
+# dynamic file-provider entry (see deploy/traefik-dynamic.yml). LetsEncrypt
+# is the default resolver on the websecure entrypoint.
+
+services:
+  boggle:
+    image: ghcr.io/jgruber/boggle:0.1.0
+    container_name: boggle
+    restart: unless-stopped
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      # Override the default passphrase for the auto-created BOGGLE room.
+      # Set this through the Portainer stack UI, or edit here before deploy.
+      BOGGLE_DEFAULT_PASSPHRASE: "${BOGGLE_DEFAULT_PASSPHRASE:-boggle}"
+    ports:
+      - "3100:3000"

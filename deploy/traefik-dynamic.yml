@@ -1,0 +1,24 @@
+# Drop this file into gateway0's Traefik dynamic directory
+#   /var/traefik/config/dynamic/boggle.yml
+# Traefik is already watching that directory (see providers.file in the
+# gateway0 traefik.yml), so the route becomes live on save — no restart.
+#
+# The websecure entrypoint already has
+#   http.tls.certResolver: letsencrypt
+# as its default, so the explicit tls.certResolver line below is belt-and-
+# suspenders; keeping it makes the intent obvious.
+
+http:
+  routers:
+    boggle:
+      rule: "Host(`boggle.grubernet.org`)"
+      entryPoints:
+        - websecure
+      service: boggle
+      tls:
+        certResolver: letsencrypt
+  services:
+    boggle:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.0.13:3100"
