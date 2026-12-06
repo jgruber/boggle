@@ -1,6 +1,9 @@
 services:
   boggle:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        room-client-node: ../room-client-node
     image: boggle:latest
     container_name: boggle
     restart: unless-stopped
