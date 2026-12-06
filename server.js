@@ -263,6 +263,7 @@ function publicState(room, viewerSlot /* number|null */) {
 // ---------- express + sockets ----------
 const app = express();
 app.use(express.json());
+app.use('/room-client', express.static(path.join(__dirname, 'node_modules/room-client-node/browser')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/qr', async (req, res) => {
