@@ -25,6 +25,9 @@
   const $reviewCommon = document.getElementById('reviewCommon');
   const $reviewUnique = document.getElementById('reviewUnique');
   const $reviewMissed = document.getElementById('reviewMissed');
+  const $reviewNobodySection = document.getElementById('reviewNobodySection');
+  const $reviewNobody = document.getElementById('reviewNobody');
+  const $possibleSummary = document.getElementById('possibleSummary');
 
   $playerStartBtn.addEventListener('click', () => {
     $playerStartBtn.disabled = true;
@@ -341,14 +344,33 @@
     }
 
     // ---- review (color-coded) ----
+    const sol = lr && lr.boardSolution;
     if (lr && lr.results && lr.results[slot]) {
       const me = lr.results[slot];
       renderReviewList($reviewCommon, me.common, 'You got some common words, nice.');
       renderReviewList($reviewUnique, me.unique, 'No unique finds this round.');
       renderReviewList($reviewMissed, me.missed, 'You matched everything found! 🎉');
+      if (sol && sol.nobodyGot && sol.nobodyGot.length) {
+        renderReviewList($reviewNobody, sol.nobodyGot, '');
+        $reviewNobodySection.hidden = false;
+      } else {
+        $reviewNobodySection.hidden = true;
+      }
       $reviewCard.hidden = false;
     } else {
       $reviewCard.hidden = true;
+      $reviewNobodySection.hidden = true;
+    }
+
+    // ---- possible-words summary line in the waiting-head card ----
+    if (sol) {
+      const myCount = (lr.results && lr.results[slot]) ? lr.results[slot].wordCount : 0;
+      $possibleSummary.innerHTML =
+        `You found <strong>${myCount}</strong> of <strong>${sol.wordCount}</strong> possible words` +
+        ` · max score <strong>${sol.maxScore}</strong> pts`;
+      $possibleSummary.hidden = false;
+    } else {
+      $possibleSummary.hidden = true;
     }
 
     // ---- totals scoreboard ----
