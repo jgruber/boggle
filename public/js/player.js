@@ -175,9 +175,20 @@
     for (let r = 0; r < state.grid.length; r++) {
       for (let c = 0; c < state.grid[r].length; c++) {
         const ch = state.grid[r][c];
-        const cell = document.createElement('div');
+        const cell = document.createElement('button');
+        cell.type = 'button';
         cell.className = 'mini-cell' + (ch.length > 1 ? ' qu' : '');
         cell.textContent = ch;
+        // Tap a tile to type its letter(s). The 'Qu' face adds two letters
+        // at once, matching how a real guess would spell it.
+        cell.addEventListener('click', () => {
+          if ($wordInput.disabled) return;
+          $wordInput.value = ($wordInput.value || '') + ch.toLowerCase();
+          $wordInput.focus();
+          // Tiny visual feedback: brief "tapped" class.
+          cell.classList.add('tapped');
+          setTimeout(() => cell.classList.remove('tapped'), 150);
+        });
         $miniGrid.appendChild(cell);
       }
     }

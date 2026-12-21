@@ -338,6 +338,27 @@ function publicState(room, viewerSlot /* number|null */) {
 // ---------- express + sockets ----------
 const app = express();
 app.use(express.json());
+
+// Cache-bust /js/*.js and /css/*.css references in served .html pages. A stable
+// version string per process restart is enough — Portainer pulls a new image on
+// deploy, the container restarts, the string changes, browsers refetch.
+const ASSET_VERSION = String(Date.now());
+app.use((req, res, next) => {
+  if (!req.path.endsWith('.html') && req.path !== '/') return next();
+  const filePath = req.path === '/'
+    ? path.join(__dirname, 'public', 'index.html')
+    : path.join(__dirname, 'public', req.path.slice(1));
+  fs.readFile(filePath, 'utf8', (err, body) => {
+    if (err) return next();
+    const out = body
+      .replace(/(<script\s+src="\/(?:js|room-client|lan-peer|socket\.io)\/[^"?]+)"/g,
+        (m, p1) => `${p1}?v=${ASSET_VERSION}"`)
+      .replace(/(<link\s+rel="stylesheet"\s+href="\/css\/[^"?]+)"/g,
+        (m, p1) => `${p1}?v=${ASSET_VERSION}"`);
+    res.type('html').send(out);
+  });
+});
+
 app.use('/room-client', express.static(path.join(__dirname, 'node_modules/room-client-node/browser')));
 app.use(express.static(path.join(__dirname, 'public')));
 

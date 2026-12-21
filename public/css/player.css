@@ -62,6 +62,7 @@ body.player .card { padding: 12px; }
 .mini-cell {
   background: linear-gradient(180deg, #fffbe5 0%, #f3dca1 100%);
   color: var(--tile-text);
+  border: none;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -71,6 +72,15 @@ body.player .card { padding: 12px; }
   font-size: clamp(1.4rem, 7vw, 2.4rem);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.12);
   user-select: none;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 80ms ease;
+}
+.mini-cell:active,
+.mini-cell.tapped {
+  transform: translateY(1px) scale(0.96);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3), inset 0 -1px 0 rgba(0,0,0,0.1);
+  filter: brightness(1.08);
 }
 .mini-cell.qu { font-size: clamp(1.1rem, 5.5vw, 1.9rem); }
 
