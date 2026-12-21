@@ -330,3 +330,30 @@ body.player .card { padding: 12px; }
 }
 .settings-panel .hint { margin: 10px 0 0; }
 .settings-panel .row { margin-top: 10px; }
+
+/* Preferences subsection — local-only toggles that don't broadcast. */
+.settings-panel .prefs-head {
+  margin: 14px 0 6px;
+  font-size: 0.8rem;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.settings-panel .pref-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+/* Keep the native checkbox tappable on phones without being overridden by
+   any scoped width rule in base.css. */
+.settings-panel .pref-toggle input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin: 0;
+  cursor: pointer;
+}

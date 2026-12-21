@@ -41,6 +41,23 @@
   const $settingsSeconds = document.getElementById('settingsSeconds');
   const $settingsHint = document.getElementById('settingsHint');
   const $settingsDoneBtn = document.getElementById('settingsDoneBtn');
+  const $settingsClearOnBad = document.getElementById('settingsClearOnBad');
+
+  // Per-browser UI preferences (not room-wide). Clear-on-bad wipes the input
+  // after a rejected guess so the next tap starts a fresh word, which is the
+  // nicer default now that the soft keyboard is suppressed and the main way
+  // to type is tapping tiles.
+  const PREF_CLEAR_ON_BAD_KEY = 'bgl:pref:clearOnBad';
+  function prefClearOnBad() {
+    try { return localStorage.getItem(PREF_CLEAR_ON_BAD_KEY) === '1'; } catch (_) { return false; }
+  }
+  function setPrefClearOnBad(on) {
+    try { localStorage.setItem(PREF_CLEAR_ON_BAD_KEY, on ? '1' : '0'); } catch (_) {}
+  }
+  $settingsClearOnBad.checked = prefClearOnBad();
+  $settingsClearOnBad.addEventListener('change', () => {
+    setPrefClearOnBad($settingsClearOnBad.checked);
+  });
 
   function syncSettingsPanel(state) {
     if (!state) return;
@@ -312,8 +329,12 @@
         };
         const cls = r.error === 'already_found' ? 'warn' : 'bad';
         flashFeedback(cls, msgs[r.error] || r.error || 'Rejected');
-        // Keep text so the player can fix it; but select it for easy retype
-        $wordInput.select();
+        if (prefClearOnBad()) {
+          $wordInput.value = '';
+        } else {
+          // Keep text so the player can fix it; but select it for easy retype
+          $wordInput.select();
+        }
       }
     });
   }
