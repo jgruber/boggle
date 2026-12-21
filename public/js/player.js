@@ -93,12 +93,18 @@
         u.searchParams.set('slot', String(i));
         history.replaceState(null, '', u.toString());
         $slotPicker.hidden = true;
-        // Don't eagerly show the name-entry card — if we're reclaiming a
-        // slot that was already joined (e.g. this returning player), the
-        // onState handler will route directly to the waiting view once the
-        // server acks the join. A brief flash of the name card looks like
-        // we forgot who they were, which we didn't.
-        sock.emit('join', { code: BGL.room, role: 'player', slot });
+        // Re-join with the new slot so the server links this socket to it
+        // (so player:setName knows which slot to target). Must include the
+        // passphrase — without it the server silently rejects the join,
+        // no state broadcast fires, and the name-entry card never shows.
+        const passphrase = (typeof BGL.getPassphrase === 'function') ? BGL.getPassphrase() : '';
+        sock.emit('join', { code: BGL.room, role: 'player', slot, passphrase });
+        // Show name-entry right now. If we're reclaiming a slot that's
+        // already ready, the next onState will hide this and route us to
+        // the waiting view — but we never want the UI to look dead if the
+        // join didn't trigger a state change.
+        const me = BGL.state && BGL.state.players && BGL.state.players[i];
+        if (!me || !me.ready) showNameEntry();
       });
       $slotButtons.appendChild(b);
     }
@@ -109,9 +115,24 @@
     $nameEntry.hidden = false;
     $slotLabel.textContent = `Player ${slot + 1}`;
     $brand.textContent = `Player ${slot + 1}`;
+    const $edit = document.getElementById('editNameBtn');
+    if ($edit) $edit.hidden = true;
     $nameInput.value = savedName();
     $pickSlotBtn.hidden = urlSlot != null; // only show if they can re-pick
   }
+
+  // Pencil icon in the topbar: change the player's name without losing the
+  // seat. Available once the player has set a name on the server.
+  const $editNameBtn = document.getElementById('editNameBtn');
+  $editNameBtn.addEventListener('click', () => {
+    if (slot == null) return;
+    const current = (BGL.state && BGL.state.players && BGL.state.players[slot] && BGL.state.players[slot].name) || '';
+    const next = window.prompt('Change your name:', current);
+    if (next == null) return; // cancelled
+    const trimmed = String(next).trim().slice(0, 24) || `Player ${slot + 1}`;
+    saveName(trimmed);
+    sock.emit('player:setName', { slot, name: trimmed, ready: true });
+  });
 
   $readyBtn.addEventListener('click', () => {
     const name = ($nameInput.value || '').trim().slice(0, 24);
@@ -376,7 +397,8 @@
       $waiting.hidden = true;
       $playPanel.hidden = true;
       $slotLabel.textContent = `Player ${slot + 1}`;
-      $brand.textContent = `Player ${slot + 1}`;
+      $brand.textContent = (me && me.name) || `Player ${slot + 1}`;
+      $editNameBtn.hidden = !(me && me.name);
       if ($nameInput.value === '') $nameInput.value = (me && me.name) || savedName();
       $pickSlotBtn.hidden = urlSlot != null;
       return;
@@ -384,6 +406,7 @@
     $nameEntry.hidden = true;
     $slotPicker.hidden = true;
     $brand.textContent = me.name || `Player ${slot + 1}`;
+    $editNameBtn.hidden = false;
 
     if (state.phase === 'playing') {
       $waiting.hidden = true;
