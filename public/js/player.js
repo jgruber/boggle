@@ -49,6 +49,7 @@
   const $wordForm = document.getElementById('wordForm');
   const $wordInput = document.getElementById('wordInput');
   const $wordSubmit = document.getElementById('wordSubmit');
+  const $wordBackspace = document.getElementById('wordBackspace');
   const $guessFeedback = document.getElementById('guessFeedback');
   const $wordCount = document.getElementById('wordCount');
   const $wordList = document.getElementById('wordList');
@@ -208,6 +209,21 @@
       e.preventDefault();
       submitWord($wordInput.value.trim());
     }
+  });
+
+  // On-screen backspace. The grid composes via taps (soft keyboard is
+  // suppressed with inputmode="none" so the letter grid stays visible on
+  // phones), so give players a way to undo a letter without a keyboard. A
+  // 'Qu' tile was added as a pair, so pop both when it's at the end.
+  $wordBackspace.addEventListener('click', () => {
+    if ($wordInput.disabled) return;
+    const v = $wordInput.value || '';
+    if (v.length >= 2 && v.slice(-2).toLowerCase() === 'qu') {
+      $wordInput.value = v.slice(0, -2);
+    } else {
+      $wordInput.value = v.slice(0, -1);
+    }
+    $wordInput.focus();
   });
 
   let feedbackTimeout = null;

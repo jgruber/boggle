@@ -92,7 +92,8 @@
       <div class="mini-grid" id="miniGrid"></div>
 
       <form id="wordForm" class="word-form" autocomplete="off">
-        <input id="wordInput" name="w" type="text" placeholder="Type a word…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" />
+        <input id="wordInput" name="w" type="text" placeholder="Tap tiles above…" inputmode="none" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" />
+        <button id="wordBackspace" type="button" class="ghost mono" aria-label="Delete last letter" title="Delete last letter">&#9003;</button>
         <button id="wordSubmit" type="submit" class="primary">Add</button>
       </form>
       <div class="guess-feedback" id="guessFeedback"></div>

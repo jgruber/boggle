@@ -88,14 +88,27 @@ body.player .card { padding: 12px; }
 .word-form {
   display: flex;
   gap: 8px;
+  align-items: stretch;
 }
 .word-form input {
   flex: 1;
+  min-width: 0;
   font-size: 1.1rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .word-form button { font-weight: 700; }
+/* Dedicated backspace button — keep it narrow but tappable. The soft
+   keyboard is suppressed on the input (inputmode="none") so the grid stays
+   visible, so this is the primary way to undo a letter on mobile. */
+.word-form #wordBackspace {
+  flex: 0 0 auto;
+  padding: 0 14px;
+  min-width: 48px;
+  font-size: 1.2rem;
+  line-height: 1;
+  font-weight: 600;
+}
 
 .guess-feedback {
   min-height: 1.4em;
