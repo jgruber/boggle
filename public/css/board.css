@@ -357,3 +357,55 @@ body.board main {
 .winner-name { font-size: 3.6rem; font-weight: 900; margin: 6px 0; }
 .winner-score { font-size: 1.8rem; font-weight: 800; }
 .winner-sub { margin-top: 10px; font-size: 1rem; color: #3c2f12; }
+
+/* ---------- solver badges ---------- */
+/* In-round "Possible: X words / Y pts" chip above the grid. Shows the
+   solver's answer counts so players can tell how much they missed. */
+.possible-badge {
+  margin: 4px auto 8px;
+  text-align: center;
+  color: var(--dim);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+.possible-badge strong { color: var(--fg); }
+
+/* Between-rounds "Nobody got" panel listing solver-only words. */
+.nobody-got {
+  margin: 20px 0 10px;
+  padding: 14px 16px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+}
+.nobody-got-label {
+  color: var(--dim);
+  margin-bottom: 10px;
+  font-size: 0.95rem;
+}
+.nobody-got-label strong { color: var(--fg); }
+.nobody-got-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.nobody-word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.04);
+  color: var(--fg);
+  font-family: Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.nobody-word .nobody-pts {
+  color: var(--dim);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0;
+}

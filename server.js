@@ -52,6 +52,74 @@ let DICTIONARY = new Set();
   }
 })();
 
+// ---------- dictionary trie (for the board solver) ----------
+// Node: { ch: { ... }, w: '<word>' | undefined }. Only lowercase a-z; words
+// shorter than MIN_WORD_LEN are skipped (they can't score anyway).
+const TRIE_ROOT = (() => {
+  const root = {};
+  for (const w of DICTIONARY) {
+    let n = root;
+    for (let i = 0; i < w.length; i++) {
+      const c = w.charCodeAt(i) - 97; // 'a'
+      if (c < 0 || c > 25) { n = null; break; }
+      if (!n[c]) n[c] = {};
+      n = n[c];
+    }
+    if (n) n.w = w;
+  }
+  return root;
+})();
+
+// Enumerate every dictionary word on `grid` (cells are 'A'..'Z' or 'Qu').
+// Returns { words: Set<string>, score: number } — score is the sum of
+// scoreForWord() over the distinct findable words. A 'Qu' cell consumes
+// two trie steps (q then u) in one hop, matching how real Boggle plays.
+function solveBoard(grid) {
+  const n = GRID_SIZE;
+  const letters = new Array(n * n);      // lowercase string per cell
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      letters[r * n + c] = grid[r][c].toLowerCase();
+    }
+  }
+  // Precompute neighbours as flat indices.
+  const nbrs = new Array(n * n);
+  for (let i = 0; i < n * n; i++) {
+    const r = (i / n) | 0, c = i % n;
+    const list = [];
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n) list.push(nr * n + nc);
+      }
+    }
+    nbrs[i] = list;
+  }
+  const found = new Set();
+  const used = new Array(n * n).fill(false);
+  function step(idx, node) {
+    const s = letters[idx];
+    let next = node;
+    for (let i = 0; i < s.length; i++) {
+      next = next[s.charCodeAt(i) - 97];
+      if (!next) return;
+    }
+    if (next.w) found.add(next.w);
+    used[idx] = true;
+    const list = nbrs[idx];
+    for (let k = 0; k < list.length; k++) {
+      const j = list[k];
+      if (!used[j]) step(j, next);
+    }
+    used[idx] = false;
+  }
+  for (let i = 0; i < n * n; i++) step(i, TRIE_ROOT);
+  let score = 0;
+  for (const w of found) score += scoreForWord(w);
+  return { words: found, score };
+}
+
 // ---------- Boggle dice ----------
 // The classic "new" Boggle 16-dice set. Each die has 6 faces; one face of one
 // die is "Qu", which we store as a single string in the face array and render
@@ -254,6 +322,13 @@ function publicState(room, viewerSlot /* number|null */) {
     grid: room.grid,
     roundEndsAt: room.roundEndsAt,
     lastRound: room.lastRound,
+    // Board solution: expose counts while the round runs so players see
+    // "found N / M possible"; hold back the actual word list so the solver
+    // isn't a cheat sheet. The full list flows through lastRound (below)
+    // once the round ends.
+    boardSolution: room.boardSolution
+      ? { wordCount: room.boardSolution.wordCount, maxScore: room.boardSolution.maxScore }
+      : null,
     message: room.message,
     winner: room.winner,
     config: { minWordLen: MIN_WORD_LEN, gridSize: GRID_SIZE },
@@ -367,6 +442,11 @@ function startRound(room) {
   room.phase = 'playing';
   room.roundNum = Math.min(room.totalRounds, (room.roundNum || 0) + 1);
   room.grid = rollBoard();
+  // Solve the board up front so the UI can show "found N / M possible" and the
+  // between-round recap can list every missable word. Kept server-side only
+  // during play — the public state only ships counts until the round ends.
+  const sol = solveBoard(room.grid);
+  room.boardSolution = { words: [...sol.words], wordCount: sol.words.size, maxScore: sol.score };
   room.lastRound = null;
   // Reset per-round state for every player.
   for (const p of room.players) {
@@ -454,6 +534,16 @@ function endRound(room) {
     if (results[i].roundScore > results[winnerSlot].roundScore) winnerSlot = i;
   }
 
+  // Words no one found — the "nobody got these" column in the recap. Pulled
+  // from the solver's full set minus every word anyone played.
+  const nobodyGot = [];
+  if (room.boardSolution) {
+    for (const w of room.boardSolution.words) {
+      if (!wordFinders.has(w)) nobodyGot.push({ word: w, points: scoreForWord(w) });
+    }
+    nobodyGot.sort((a, b) => (b.points - a.points) || a.word.localeCompare(b.word));
+  }
+
   room.lastRound = {
     winnerSlot,
     longest: maxLen > 0 ? {
@@ -463,6 +553,11 @@ function endRound(room) {
       bonusPoints: LONGEST_WORD_BONUS,
     } : null,
     results,
+    boardSolution: room.boardSolution ? {
+      wordCount: room.boardSolution.wordCount,
+      maxScore: room.boardSolution.maxScore,
+      nobodyGot,
+    } : null,
   };
 
   // Bank round scores into totalScore and archive the player's words.

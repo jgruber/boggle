@@ -21,6 +21,13 @@
   const $betweenScore = document.getElementById('betweenScore');
   const $longestBoard = document.getElementById('longestBoard');
   const $countsBody = document.getElementById('countsBody');
+  const $possibleBadge = document.getElementById('possibleBadge');
+  const $possibleWords = document.getElementById('possibleWords');
+  const $possibleScore = document.getElementById('possibleScore');
+  const $nobodyGotBox = document.getElementById('nobodyGotBox');
+  const $nobodyGotCount = document.getElementById('nobodyGotCount');
+  const $nobodyGotScore = document.getElementById('nobodyGotScore');
+  const $nobodyGotList = document.getElementById('nobodyGotList');
 
   const $winner = document.getElementById('winner');
   const $winnerName = document.getElementById('winnerName');
@@ -236,6 +243,28 @@
         `<td class="total-c">${total}</td>`;
       $countsBody.appendChild(tr);
     }
+
+    // ---- "nobody got" solver summary ----
+    const sol = lr.boardSolution;
+    if (sol && sol.nobodyGot && sol.nobodyGot.length) {
+      $nobodyGotBox.hidden = false;
+      $nobodyGotCount.textContent = sol.nobodyGot.length;
+      const totalMissed = sol.nobodyGot.reduce((a, w) => a + (w.points || 0), 0);
+      $nobodyGotScore.textContent = totalMissed;
+      $nobodyGotList.innerHTML = sol.nobodyGot
+        .map((w) => `<span class="nobody-word">${escapeHtml(w.word.toUpperCase())}<span class="nobody-pts">+${w.points}</span></span>`)
+        .join('');
+    } else {
+      $nobodyGotBox.hidden = true;
+    }
+  }
+
+  function renderPossibleBadge(state) {
+    const s = state.boardSolution;
+    if (!s) { $possibleBadge.hidden = true; return; }
+    $possibleBadge.hidden = false;
+    $possibleWords.textContent = s.wordCount;
+    $possibleScore.textContent = s.maxScore;
   }
 
   function renderWinnerOverlay(state) {
@@ -265,6 +294,7 @@
       renderScoreboard(state);
       renderPie(state);
       renderStatus(state);
+      renderPossibleBadge(state);
     } else if (state.phase === 'between') {
       $play.hidden = true;
       $between.hidden = false;

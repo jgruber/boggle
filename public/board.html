@@ -30,6 +30,10 @@
           <div class="round-label">
             Round <span id="roundNum">1</span> / <span id="totalRounds">3</span>
           </div>
+          <div class="possible-badge" id="possibleBadge" hidden>
+            Possible: <strong id="possibleWords">0</strong> words ·
+            <strong id="possibleScore">0</strong> pts
+          </div>
           <div class="boggle-frame">
             <div class="boggle-grid" id="boggleGrid"></div>
           </div>
@@ -73,6 +77,13 @@
         </thead>
         <tbody id="countsBody"></tbody>
       </table>
+      <div id="nobodyGotBox" class="nobody-got" hidden>
+        <div class="nobody-got-label">
+          Nobody found these <strong id="nobodyGotCount">0</strong> words
+          (<strong id="nobodyGotScore">0</strong> pts on the table)
+        </div>
+        <div class="nobody-got-list" id="nobodyGotList"></div>
+      </div>
       <p class="hint">Anybody: start the next round from your phone.</p>
     </section>
 
