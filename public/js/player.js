@@ -29,6 +29,63 @@
   const $reviewNobody = document.getElementById('reviewNobody');
   const $possibleSummary = document.getElementById('possibleSummary');
 
+  // ---------- room settings drawer ----------
+  // A gear in the topbar lets any player tweak Players / Rounds / Seconds
+  // without opening the host page. The three dropdowns dispatch the same
+  // host:set* events the host page uses, which the server accepts from any
+  // joined socket (the setPlayers handler itself still gates on phase).
+  const $settingsBtn = document.getElementById('settingsBtn');
+  const $settingsPanel = document.getElementById('settingsPanel');
+  const $settingsPlayers = document.getElementById('settingsPlayers');
+  const $settingsRounds = document.getElementById('settingsRounds');
+  const $settingsSeconds = document.getElementById('settingsSeconds');
+  const $settingsHint = document.getElementById('settingsHint');
+  const $settingsDoneBtn = document.getElementById('settingsDoneBtn');
+
+  function syncSettingsPanel(state) {
+    if (!state) return;
+    if (document.activeElement !== $settingsPlayers && state.numPlayers != null) {
+      $settingsPlayers.value = String(state.numPlayers);
+    }
+    if (document.activeElement !== $settingsRounds && state.totalRounds != null) {
+      $settingsRounds.value = String(state.totalRounds);
+    }
+    if (document.activeElement !== $settingsSeconds && state.roundSeconds != null) {
+      $settingsSeconds.value = String(state.roundSeconds);
+    }
+    const playing = state.phase === 'playing';
+    // Players can only be changed in lobby (server-enforced); everything
+    // else is adjustable between rounds or after game over.
+    $settingsPlayers.disabled = state.phase !== 'lobby';
+    $settingsRounds.disabled = playing;
+    $settingsSeconds.disabled = playing;
+    if (playing) {
+      $settingsHint.textContent = 'Round in progress — settings locked.';
+    } else if (state.phase !== 'lobby') {
+      $settingsHint.textContent = 'Player count can only be changed from the lobby.';
+    } else {
+      $settingsHint.textContent = 'Changes apply to the whole room.';
+    }
+  }
+
+  $settingsBtn.addEventListener('click', () => {
+    const open = $settingsPanel.hidden;
+    $settingsPanel.hidden = !open;
+    if (open) syncSettingsPanel(BGL.state);
+  });
+  $settingsDoneBtn.addEventListener('click', () => {
+    $settingsPanel.hidden = true;
+  });
+  $settingsPlayers.addEventListener('change', () => {
+    sock.emit('host:setPlayers', { numPlayers: parseInt($settingsPlayers.value, 10) });
+  });
+  $settingsRounds.addEventListener('change', () => {
+    sock.emit('host:setRounds', { totalRounds: parseInt($settingsRounds.value, 10) });
+  });
+  $settingsSeconds.addEventListener('change', () => {
+    sock.emit('host:setRoundSeconds', { roundSeconds: parseInt($settingsSeconds.value, 10) });
+  });
+
   $playerStartBtn.addEventListener('click', () => {
     $playerStartBtn.disabled = true;
     sock.emit('player:startRound', {}, (r) => {
@@ -435,6 +492,8 @@
   }
 
   function onState(state) {
+    // Keep the settings dropdowns in sync whenever anyone changes the room.
+    if (!$settingsPanel.hidden) syncSettingsPanel(state);
     if (slot == null) {
       showSlotPicker(state);
       return;

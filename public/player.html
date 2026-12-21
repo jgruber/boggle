@@ -14,10 +14,43 @@
       <div class="brand" id="brand">Player</div>
       <button type="button" id="editNameBtn" class="edit-name-btn" title="Change your name" aria-label="Change your name" hidden>&#x270E;</button>
     </div>
-    <div class="room">Room <code id="roomCode">BOGGLE</code></div>
+    <div class="room">
+      Room <code id="roomCode">BOGGLE</code>
+      <button type="button" id="settingsBtn" class="settings-btn" title="Room settings" aria-label="Room settings">&#9881;</button>
+    </div>
   </div>
 
   <main class="player-main">
+    <!-- Room settings drawer — toggled by the gear button in the topbar.
+         Lets a solo player drop Players to 1 without hopping to the host page. -->
+    <section id="settingsPanel" class="card settings-panel" hidden>
+      <h2>Room settings</h2>
+      <div class="row settings-row">
+        <label>Players
+          <select id="settingsPlayers">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
+        <label>Rounds
+          <select id="settingsRounds">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+            <option selected>5</option><option>7</option><option>10</option>
+          </select>
+        </label>
+        <label>Sec / round
+          <select id="settingsSeconds">
+            <option>30</option><option>60</option><option>90</option>
+            <option>120</option><option selected>180</option><option>240</option><option>300</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" id="settingsHint">Changes apply to the whole room.</p>
+      <div class="row">
+        <button id="settingsDoneBtn" class="primary" type="button">Done</button>
+      </div>
+    </section>
+
     <!-- Slot picker (only if URL didn't include a slot) -->
     <section id="slotPicker" class="card" hidden>
       <h2>Pick a slot</h2>

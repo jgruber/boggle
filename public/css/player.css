@@ -289,3 +289,44 @@ body.player .card { padding: 12px; }
 /* "Nobody found these" review section — orange/warn dot to distinguish from missed. */
 .review-head.nobody .dot { background: #f59e0b; }
 .review-list.nobody li { opacity: 0.9; }
+
+/* ---- room settings drawer ---- */
+.topbar .room { display: flex; align-items: center; gap: 8px; }
+.settings-btn {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.25);
+  color: var(--fg);
+  padding: 2px 8px;
+  font-size: 1rem;
+  line-height: 1.2;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.settings-btn:hover { background: rgba(255,255,255,0.08); }
+
+.settings-panel h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.settings-panel .settings-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+.settings-panel .settings-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.settings-panel .settings-row select {
+  font-size: 1rem;
+  color: var(--fg);
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 6px 8px;
+  width: 100%;
+}
+.settings-panel .hint { margin: 10px 0 0; }
+.settings-panel .row { margin-top: 10px; }
