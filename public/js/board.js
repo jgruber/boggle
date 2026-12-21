@@ -82,8 +82,12 @@
       $qrGrid.appendChild(card);
     }
     const readyCount = state.players.slice(0, state.numPlayers).filter((p) => p.ready).length;
+    const plural = state.numPlayers === 1 ? 'player' : 'players';
     if (readyCount < state.numPlayers) {
-      $lobbyStatus.textContent = `${readyCount} of ${state.numPlayers} players ready.`;
+      $lobbyStatus.textContent = `${readyCount} of ${state.numPlayers} ${plural} ready.`;
+    } else if (state.numPlayers === 1) {
+      $lobbyStatus.textContent =
+        `Player ready — host: open /host.html and tap "Start round".`;
     } else {
       $lobbyStatus.textContent =
         `All ${state.numPlayers} players ready — host: open /host.html and tap "Start round".`;

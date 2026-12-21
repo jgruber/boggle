@@ -608,7 +608,7 @@ io.on('connection', (socket) => {
   socket.on('host:setPlayers', ({ numPlayers }) => {
     const room = getRoom(socket.data.room);
     if (room.phase !== 'lobby') return;
-    const n = Math.min(MAX_PLAYERS, Math.max(2, parseInt(numPlayers, 10) || 3));
+    const n = Math.min(MAX_PLAYERS, Math.max(1, parseInt(numPlayers, 10) || 3));
     const prev = room.players;
     const next = makePlayers(n);
     for (let i = 0; i < n; i++) if (prev[i]) Object.assign(next[i], prev[i], { slot: i });
